@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { exigirSessao } from "@/lib/sessao";
+import { prisma } from "@/lib/db";
+import { PERFIS } from "@/lib/rotulos";
+import { podeConfigurarBase, podeGerenciarVereadores, podeMontarPauta } from "@/lib/permissoes";
+import { sair } from "../login/acoes";
+
+export default async function LayoutInterno({ children }: LayoutProps<"/">) {
+  const sessao = await exigirSessao();
+  const camara = await prisma.camara.findUnique({ where: { id: sessao.camaraId } });
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="bg-marca text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
+          <Link href="/proposicoes" className="font-semibold">
+            {camara?.nome ?? "Câmara"}
+          </Link>
+          <nav className="flex gap-4 text-sm text-white/85">
+            <Link href="/proposicoes" className="hover:text-white">Proposições</Link>
+            {podeMontarPauta(sessao) && <Link href="/pauta" className="hover:text-white">Pauta</Link>}
+            <Link href="/emendas" className="hover:text-white">Emendas</Link>
+            {podeGerenciarVereadores(sessao) && (
+              <Link href="/vereadores" className="hover:text-white">Vereadores</Link>
+            )}
+            {podeConfigurarBase(sessao) && (
+              <Link href="/configuracoes" className="hover:text-white">Base da Câmara</Link>
+            )}
+            {camara && (
+              <Link href={`/transparencia/${camara.slug}`} target="_blank" className="hover:text-white">
+                Painel público ↗
+              </Link>
+            )}
+          </nav>
+          <div className="ml-auto flex items-center gap-3 text-sm">
+            <span className="text-white/85">
+              {sessao.nome} · {PERFIS[sessao.perfil]}
+            </span>
+            <form action={sair}>
+              <button className="rounded border border-white/40 px-2 py-1 hover:bg-white/10">Sair</button>
+            </form>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</main>
+    </div>
+  );
+}

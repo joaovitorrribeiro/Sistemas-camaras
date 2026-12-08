@@ -1,0 +1,336 @@
+// Esquema do banco: plataforma de transparência de emendas + IA para Câmaras Municipais (MG).
+// Multi-Câmara: toda tabela de negócio carrega camaraId e toda consulta filtra por ela.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Camara {
+  id        String   @id @default(cuid())
+  nome      String // ex.: "Câmara Municipal de Exemplo"
+  municipio String
+  uf        String   @default("MG")
+  cnpj      String?
+  // Usado no link público: /transparencia/<slug>
+  slug      String   @unique
+  criadaEm  DateTime @default(now())
+
+  // Limites de uso da IA (null = usa o padrão do sistema)
+  tetoMensalAcoesIa Int?
+  // Protocolo: numeração automática ou digitada pela secretaria
+  numeracaoProtocolo ModoNumeracao @default(AUTOMATICA)
+  // Painel público de emendas: mostrar empenhado, liquidado e pago
+  mostrarExecucaoPublica Boolean @default(true)
+  cotasPorPerfil    Json? // { "VEREADOR": 150, "ASSESSOR": 300, ... }
+
+  usuarios     Usuario[]
+  vereadores   Vereador[]
+  emendas      Emenda[]
+  documentos   DocumentoReferencia[]
+  modelos      ModeloDocumento[]
+  proposicoes  Proposicao[]
+  usosIa       UsoIa[]
+  arquivos     Arquivo[]
+  ultimosNumeros UltimoNumeroProtocolo[]
+}
+
+enum ModoNumeracao {
+  AUTOMATICA
+  MANUAL
+}
+
+// "Último número já usado" por tipo e ano, para a numeração automática continuar de onde a Câmara parou
+model UltimoNumeroProtocolo {
+  camaraId String
+  camara   Camara         @relation(fields: [camaraId], references: [id])
+  tipo     TipoProposicao
+  ano      Int
+  ultimo   Int
+
+  @@id([camaraId, tipo, ano])
+}
+
+// Arquivos enviados (PDF do plano de trabalho, relatório de gestão...). Públicos por serem de transparência.
+model Arquivo {
+  id         String   @id @default(cuid())
+  camaraId   String
+  camara     Camara   @relation(fields: [camaraId], references: [id])
+  nome       String
+  tipoMime   String
+  tamanho    Int
+  conteudo   Bytes
+  enviadoPor String?
+  criadoEm   DateTime @default(now())
+
+  @@index([camaraId])
+}
+
+enum Perfil {
+  ADMIN // administrador da Câmara no sistema
+  SECRETARIA // secretaria legislativa: cadastra, aprova e publica
+  JURIDICO // leitura e revisão
+  VEREADOR
+  ASSESSOR
+}
+
+model Usuario {
+  id         String   @id @default(cuid())
+  camaraId   String
+  camara     Camara   @relation(fields: [camaraId], references: [id])
+  nome       String
+  email      String   @unique
+  senhaHash  String
+  perfil     Perfil
+  // Vereador e assessor ficam ligados a um gabinete
+  vereadorId String?
+  vereador   Vereador? @relation(fields: [vereadorId], references: [id])
+  ativo      Boolean  @default(true)
+  criadoEm   DateTime @default(now())
+
+  historicos  HistoricoEmenda[]
+  proposicoes Proposicao[] @relation("criadaPor")
+  usosIa      UsoIa[]
+
+  @@index([camaraId])
+}
+
+model Vereador {
+  id       String  @id @default(cuid())
+  camaraId String
+  camara   Camara  @relation(fields: [camaraId], references: [id])
+  nome     String
+  partido  String
+  ativo    Boolean @default(true)
+
+  usuarios    Usuario[]
+  emendas     Emenda[]
+  proposicoes Proposicao[]
+
+  @@index([camaraId])
+}
+
+// Áreas temáticas em lista fechada (dados limpos para os gráficos)
+enum Area {
+  SAUDE
+  EDUCACAO
+  ASSISTENCIA_SOCIAL
+  INFRAESTRUTURA
+  ESPORTE_LAZER
+  CULTURA
+  AGRICULTURA
+  MEIO_AMBIENTE
+  SEGURANCA
+  OUTRA
+}
+
+// Grupo de Natureza da Despesa
+enum Gnd {
+  GND3_OUTRAS_DESPESAS_CORRENTES
+  GND4_INVESTIMENTOS
+  GND5_INVERSOES_FINANCEIRAS
+}
+
+enum AnuenciaSus {
+  NAO_SE_APLICA
+  PENDENTE
+  CONCEDIDA
+}
+
+enum SituacaoEmenda {
+  RASCUNHO
+  PROPOSTA // apresentada, em discussão na LOA
+  APROVADA // aprovada na LOA: vai para o painel público
+  EM_EXECUCAO
+  CONCLUIDA
+  IMPEDIDA // impedimento técnico
+  REJEITADA
+}
+
+model Emenda {
+  id        String @id @default(cuid())
+  camaraId  String
+  camara    Camara @relation(fields: [camaraId], references: [id])
+  // Código único que acompanha a emenda da proposta ao pagamento, ex.: EMD-2026-0007
+  codigo    String
+  exercicio Int // ano da LOA
+
+  situacao SituacaoEmenda @default(RASCUNHO)
+  area     Area
+
+  // --- Campos do art. 7º da IN TCE-MG 05/2025 ---
+  // I   parlamentar proponente (nome e partido)
+  vereadorId        String
+  vereador          Vereador     @relation(fields: [vereadorId], references: [id])
+  partidoNaEpoca    String // partido do autor no momento da emenda
+  // II  número da emenda vinculado à LOA
+  numeroLoa         String?
+  // III objeto detalhado da despesa
+  objeto            String
+  // IV  valor
+  valor             Decimal      @db.Decimal(14, 2)
+  // V   órgão executor
+  orgaoExecutor     String?
+  // VI  localidade beneficiada
+  localidade        String?
+  regiao            String? // bairro/região, lista definida pela Câmara
+  // VII cronograma de execução
+  cronograma        String?
+  // VIII instrumentos vinculados (convênio, termo de fomento etc.)
+  instrumentos      String?
+  // IX  plano de trabalho
+  planoTrabalhoUrl  String?
+  // X   relatório de gestão (até 30/06 do ano seguinte ao recebimento)
+  relatorioGestaoUrl String?
+  // XI  recebedor/beneficiário e CNPJ
+  beneficiarioNome  String?
+  beneficiarioCnpj  String?
+  // XII data do recurso
+  dataRecurso       DateTime?
+  // XIII gestor responsável
+  gestorResponsavel String?
+  // XIV GND
+  gnd               Gnd?
+  // XV-XVI dados bancários (conta específica da emenda)
+  banco             String?
+  agencia           String?
+  conta             String?
+  // XVII anuência prévia do SUS, quando couber
+  anuenciaSus       AnuenciaSus  @default(NAO_SE_APLICA)
+
+  // --- Execução (dados da Prefeitura) ---
+  valorEmpenhado       Decimal?  @db.Decimal(14, 2)
+  valorLiquidado       Decimal?  @db.Decimal(14, 2)
+  valorPago            Decimal?  @db.Decimal(14, 2)
+  execucaoAtualizadaEm DateTime?
+  execucaoFonte        String? // ex.: "Planilha da Prefeitura de 05/11/2026"
+
+  criadaEm     DateTime @default(now())
+  atualizadaEm DateTime @updatedAt
+
+  historicos HistoricoEmenda[]
+
+  @@unique([camaraId, codigo])
+  @@index([camaraId, exercicio])
+}
+
+// Histórico de alterações: quem mudou o quê e quando
+model HistoricoEmenda {
+  id         String   @id @default(cuid())
+  emendaId   String
+  emenda     Emenda   @relation(fields: [emendaId], references: [id], onDelete: Cascade)
+  usuarioId  String?
+  usuario    Usuario? @relation(fields: [usuarioId], references: [id])
+  acao       String // CRIACAO, EDICAO, SITUACAO, EXECUCAO
+  alteracoes Json // { campo: { de, para } }
+  criadoEm   DateTime @default(now())
+
+  @@index([emendaId])
+}
+
+// ================= Base do cliente e editor com IA =================
+
+enum TipoDocumentoReferencia {
+  REGIMENTO_INTERNO
+  LEI_ORGANICA
+  LEI_MUNICIPAL
+  RESOLUCAO
+  OUTRO
+}
+
+// Textos de referência da Câmara que a IA consulta (Regimento, Lei Orgânica...)
+model DocumentoReferencia {
+  id       String                  @id @default(cuid())
+  camaraId String
+  camara   Camara                  @relation(fields: [camaraId], references: [id])
+  tipo     TipoDocumentoReferencia
+  titulo   String
+  conteudo String
+  ativo    Boolean                 @default(true)
+  criadoEm DateTime                @default(now())
+
+  @@index([camaraId])
+}
+
+enum TipoProposicao {
+  INDICACAO
+  REQUERIMENTO
+  MOCAO
+  PROJETO_LEI
+  PROJETO_RESOLUCAO
+  PROJETO_DECRETO_LEGISLATIVO
+}
+
+// Modelo oficial de cada tipo de documento, no padrão da Câmara
+model ModeloDocumento {
+  id         String         @id @default(cuid())
+  camaraId   String
+  camara     Camara         @relation(fields: [camaraId], references: [id])
+  tipo       TipoProposicao
+  estrutura  String // texto-modelo com marcadores
+  instrucoes String? // regras de redação próprias da Câmara
+  atualizadoEm DateTime     @updatedAt
+
+  @@unique([camaraId, tipo])
+}
+
+enum SituacaoProposicao {
+  RASCUNHO
+  PROTOCOLADA
+  EM_PAUTA
+  ARQUIVADA
+}
+
+model Proposicao {
+  id          String             @id @default(cuid())
+  camaraId    String
+  camara      Camara             @relation(fields: [camaraId], references: [id])
+  tipo        TipoProposicao
+  ano         Int
+  numero      Int? // recebe número ao protocolar
+  situacao    SituacaoProposicao @default(RASCUNHO)
+  autorId     String
+  autor       Vereador           @relation(fields: [autorId], references: [id])
+  criadaPorId String
+  criadaPor   Usuario            @relation("criadaPor", fields: [criadaPorId], references: [id])
+  ementa      String             @default("")
+  texto       String             @default("")
+  protocoladaEm DateTime?
+  criadaEm    DateTime           @default(now())
+  atualizadaEm DateTime          @updatedAt
+
+  usosIa UsoIa[]
+
+  @@unique([camaraId, tipo, ano, numero])
+  @@index([camaraId, situacao])
+}
+
+// Registro de cada uso da IA: auditoria (quem gerou o quê) e controle de custo
+model UsoIa {
+  id                 String      @id @default(cuid())
+  camaraId           String
+  camara             Camara      @relation(fields: [camaraId], references: [id])
+  usuarioId          String
+  usuario            Usuario     @relation(fields: [usuarioId], references: [id])
+  proposicaoId       String?
+  proposicao         Proposicao? @relation(fields: [proposicaoId], references: [id], onDelete: SetNull)
+  acao               String // REDIGIR, CORRIGIR, ANALISAR, EMENTA, PAUTA
+  modelo             String
+  sucesso            Boolean
+  tokensEntrada      Int         @default(0)
+  tokensSaida        Int         @default(0)
+  tokensCacheLeitura Int         @default(0)
+  tokensCacheEscrita Int         @default(0)
+  custoEstimadoUsd   Decimal     @default(0) @db.Decimal(10, 6)
+  entrada            String? // o que foi enviado pelo usuário (sem a base da Câmara)
+  resultado          String?
+  criadoEm           DateTime    @default(now())
+
+  @@index([camaraId, criadoEm])
+  @@index([usuarioId, criadoEm])
+}
