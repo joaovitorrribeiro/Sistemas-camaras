@@ -39,6 +39,8 @@ Para atualizar um codespace que já existe com a versão nova, rode no terminal:
 git pull && bash .devcontainer/preparar.sh && npm run dev
 ```
 
+Se a página der erro 504 (demorou muito para responder), é a primeira compilação no modo de desenvolvimento, que é lenta na máquina do Codespaces. Espere o terminal mostrar "Ready" e recarregue. Para um teste mais rápido, use o modo de produção: aperte Ctrl+C e rode `npm run testar` (compila uma vez, depois todas as páginas abrem na hora).
+
 O Codespaces tem uma cota gratuita mensal. Pare o codespace quando terminar (github.com/codespaces > ... > Stop).
 
 ## Rodando localmente
