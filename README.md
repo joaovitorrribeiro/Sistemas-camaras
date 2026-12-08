@@ -1,0 +1,87 @@
+# Câmara Transparente
+
+Plataforma de IA para Câmaras Municipais de Minas Gerais. O foco é um **assistente legislativo personalizado por Câmara**: ao criar uma proposição, a pessoa usa botões como *Redigir*, *Corrigir*, *Analisar*, *Gerar ementa* e *Criar pauta*, e a IA trabalha com o Regimento Interno, a Lei Orgânica e os modelos oficiais daquela Câmara.
+
+Módulos:
+
+| Módulo | O que faz |
+|---|---|
+| **Proposições + IA** (núcleo) | Editor de indicação, requerimento, moção, projetos de lei, resolução e decreto legislativo. Começa no modelo oficial da Câmara. Botões de IA, protocolo com numeração automática. |
+| **Pauta** | A secretaria escolhe as proposições protocoladas e a IA monta a pauta na ordem do Regimento. |
+| **Base da Câmara** | Documentos de referência (Regimento, Lei Orgânica, leis), modelos por tipo de documento, cotas de uso e painel de consumo/custo. |
+| **Emendas impositivas** (opcional) | Cadastro com os 17 itens do art. 7º da IN TCE-MG 05/2025, verificador "X de 17", lançamento da execução e histórico. |
+| **Painel público de emendas** | `/transparencia/<câmara>`: gráficos por vereador, área e região, tabela completa e CSV. Pode ser incorporado (iframe) no portal da Câmara. |
+
+Tramitação completa (comissões, pareceres, votação) fica para uma fase seguinte, para Câmaras que não usam nenhum sistema.
+
+## Como a IA funciona
+
+- Usa a **API do Claude** (Anthropic), cobrada por uso. Nada é usado para treinar modelos.
+- Modelos por tarefa, como no estudo de custo: **Claude Haiku 5.5** para corrigir, gerar ementa e montar pauta; **Claude Sonnet 5.5** para redigir e analisar. Dá para trocar no `.env` (`IA_MODELO_SIMPLES`, `IA_MODELO_AVANCADO`).
+- Instruções fixas de escopo legislativo + a base da Câmara vão em toda chamada, com **cache de prompt** (a parte repetida custa ~5% do preço normal).
+- No Sonnet, se um pedido for recusado pelos filtros de segurança, a API tenta de novo num modelo alternativo automaticamente.
+- **Controle de custo:** cota mensal por perfil (vereador 150, assessor 300, secretaria 1000...), teto da Câmara com alerta em 70% e 90%, limite de tamanho do texto enviado. Cada uso fica registrado (quem, quando, ação, tokens, custo estimado) para auditoria.
+- A IA nunca deve inventar dados: onde falta informação, deixa `[PREENCHER: ...]`, e o protocolo é bloqueado enquanto houver esses marcadores.
+
+## Rodando localmente
+
+Pré-requisitos: Node 22+ e Docker (ou um PostgreSQL 16).
+
+```bash
+cp .env.example .env          # ajuste SESSION_SECRET e ANTHROPIC_API_KEY
+docker compose up -d          # sobe o PostgreSQL
+npm install
+npx prisma migrate dev        # cria as tabelas
+npx prisma db seed            # Câmara fictícia de exemplo
+npm run dev
+```
+
+Acesse http://localhost:3000. Usuários de exemplo (senha `camara123`):
+
+| E-mail | Perfil |
+|---|---|
+| secretaria@valeverde.mg.leg.br | Secretaria legislativa |
+| admin@valeverde.mg.leg.br | Administrador |
+| juridico@valeverde.mg.leg.br | Jurídico |
+| ana.paula@valeverde.mg.leg.br | Vereadora |
+| assessor.carlos@valeverde.mg.leg.br | Assessor (gabinete 2) |
+
+Painel público de exemplo: http://localhost:3000/transparencia/vale-verde
+
+Sem `ANTHROPIC_API_KEY`, o sistema funciona normalmente e os botões de IA mostram um aviso. A chave é criada em https://platform.claude.com.
+
+## Comandos
+
+```bash
+npm test          # testes (vitest)
+npm run lint
+npm run build
+```
+
+## Perfis e permissões
+
+- **Vereador e assessor**: veem e editam só as proposições e emendas do próprio gabinete, enquanto estão em rascunho.
+- **Secretaria e administrador**: tudo da Câmara, protocolo, pauta, base da Câmara, cotas, situação e execução das emendas.
+- **Jurídico**: consulta tudo e usa *Analisar*.
+
+Cada Câmara só enxerga os próprios dados (todas as consultas filtram pela Câmara da sessão).
+
+## Estrutura
+
+```
+prisma/schema.prisma        modelo de dados
+prisma/seed.ts              dados de exemplo (fictícios)
+src/lib/ia/                 prompts, execução da IA, cotas, preços, modelos padrão
+src/lib/conformidade.ts     verificador da IN TCE-MG 05/2025
+src/app/(interno)/          telas internas (proposições, pauta, emendas, configurações)
+src/app/transparencia/      painel público e CSV
+tests/                      testes unitários
+```
+
+## Pendências conhecidas
+
+- Conferir a numeração dos 17 incisos do art. 7º com o texto oficial da IN TCE-MG 05/2025.
+- O Regimento do seed é um trecho fictício: carregar o Regimento real de uma Câmara para os testes.
+- Documentos de referência entram como texto colado ou `.txt`; upload de PDF/Word e busca por trechos (RAG) para bases grandes vêm depois.
+- Importação da planilha de execução da Prefeitura e extração de emendas de PDF pela IA.
+- Assinatura gov.br / ICP-Brasil e tramitação completa.

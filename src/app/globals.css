@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f6f7f9;
+  --foreground: #1b2430;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-marca: #1f4e79;
+  --color-marca-escura: #163a5c;
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+.campo {
+  @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-marca focus:outline-none focus:ring-2 focus:ring-marca/20;
+}
+.rotulo {
+  @apply mb-1 block text-sm font-medium text-slate-700;
+}
+.botao {
+  @apply inline-flex items-center justify-center rounded-md bg-marca px-4 py-2 text-sm font-medium text-white hover:bg-marca-escura disabled:opacity-50;
+}
+.botao-secundario {
+  @apply inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50;
+}
+.cartao {
+  @apply rounded-lg border border-slate-200 bg-white p-5 shadow-sm;
+}
