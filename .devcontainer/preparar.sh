@@ -12,7 +12,15 @@ if [ ! -f .env ]; then
   fi
 fi
 
-npm install
-npx prisma migrate deploy
+npm install          # também gera o cliente do Prisma (postinstall)
+npx prisma generate
+
+# O banco pode levar alguns segundos para aceitar conexões
+for tentativa in $(seq 1 20); do
+  if npx prisma migrate deploy; then break; fi
+  echo "Banco ainda não está pronto, tentando de novo em 3 segundos ($tentativa/20)..."
+  sleep 3
+done
+
 npx prisma db seed
 echo "Pronto. O sistema abre em http://localhost:3000 (login: secretaria@valeverde.mg.leg.br / camara123)"
