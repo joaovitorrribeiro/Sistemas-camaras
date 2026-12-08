@@ -6,11 +6,11 @@ Módulos:
 
 | Módulo | O que faz |
 |---|---|
-| **Proposições + IA** (núcleo) | Editor de indicação, requerimento, moção, projetos de lei, resolução e decreto legislativo. Começa no modelo oficial da Câmara. Botões de IA, protocolo com numeração automática. |
+| **Proposições + IA** (núcleo) | Editor de indicação, requerimento, moção, projetos de lei, resolução e decreto legislativo. Começa no modelo oficial da Câmara. Botões de IA, protocolo com numeração automática ou manual (configurável por Câmara, com "último número usado" para quem começa no meio do ano). |
 | **Pauta** | A secretaria escolhe as proposições protocoladas e a IA monta a pauta na ordem do Regimento. |
 | **Base da Câmara** | Documentos de referência (Regimento, Lei Orgânica, leis), modelos por tipo de documento, cotas de uso e painel de consumo/custo. |
-| **Emendas impositivas** (opcional) | Cadastro com os 17 itens do art. 7º da IN TCE-MG 05/2025, verificador "X de 17", lançamento da execução e histórico. |
-| **Painel público de emendas** | `/transparencia/<câmara>`: gráficos por vereador, área e região, tabela completa e CSV. Pode ser incorporado (iframe) no portal da Câmara. |
+| **Emendas impositivas** (opcional) | Cadastro com os 17 itens do art. 7º da IN TCE-MG 05/2025, verificador "X de 17", plano de trabalho e relatório de gestão por link ou PDF, execução lançada à mão ou importada da planilha da Prefeitura (Excel/CSV), histórico. |
+| **Painel público de emendas** | `/transparencia/<câmara>`: gráficos por vereador, área e região, tabela completa e CSV. Colunas de execução (empenhado/liquidado/pago) opcionais por Câmara. Pode ser incorporado (iframe) no portal da Câmara. |
 
 Tramitação completa (comissões, pareceres, votação) fica para uma fase seguinte, para Câmaras que não usam nenhum sistema.
 
@@ -32,6 +32,12 @@ Tramitação completa (comissões, pareceres, votação) fica para uma fase segu
 5. Entre com `secretaria@valeverde.mg.leg.br` e senha `camara123`.
 
 Para ligar a IA no Codespaces: em github.com > Settings > Codespaces > **Secrets**, crie `ANTHROPIC_API_KEY` com a sua chave e libere para este repositório. Depois recrie o codespace.
+
+Para atualizar um codespace que já existe com a versão nova, rode no terminal:
+
+```bash
+git pull && bash .devcontainer/preparar.sh && npm run dev
+```
 
 O Codespaces tem uma cota gratuita mensal. Pare o codespace quando terminar (github.com/codespaces > ... > Stop).
 
@@ -95,5 +101,5 @@ tests/                      testes unitários
 - Conferir a numeração dos 17 incisos do art. 7º com o texto oficial da IN TCE-MG 05/2025.
 - O Regimento do seed é um trecho fictício: carregar o Regimento real de uma Câmara para os testes.
 - Documentos de referência entram como texto colado ou `.txt`; upload de PDF/Word e busca por trechos (RAG) para bases grandes vêm depois.
-- Importação da planilha de execução da Prefeitura e extração de emendas de PDF pela IA.
+- Extração de emendas de PDF pela IA.
 - Assinatura gov.br / ICP-Brasil e tramitação completa.

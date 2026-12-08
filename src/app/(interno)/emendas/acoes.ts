@@ -9,6 +9,23 @@ import { montarCodigo, num } from "@/lib/emendas";
 import { podeCriarEmenda, podeEditarEmenda, podeMudarSituacao, gerenciaTudo } from "@/lib/permissoes";
 import { SITUACOES, type SituacaoChave } from "@/lib/rotulos";
 import type { Prisma } from "@/generated/prisma/client";
+import { guardarPdf } from "@/lib/arquivos";
+import { erroExecucao } from "@/lib/execucao";
+import type { Sessao } from "@/lib/sessao";
+
+/** Lê o formulário e troca os campos IX e X pelo link do PDF, quando um PDF foi enviado. */
+async function lerFormularioEmenda(form: FormData, sessao: Sessao) {
+  const obj = formParaObjeto(form);
+  for (const [campoArquivo, campoLink] of [
+    ["planoTrabalhoArquivo", "planoTrabalhoUrl"],
+    ["relatorioGestaoArquivo", "relatorioGestaoUrl"],
+  ] as const) {
+    const r = await guardarPdf(form.get(campoArquivo), sessao.camaraId, sessao.usuarioId);
+    if (r && typeof r === "object") return { erroArquivo: { campo: campoLink, msg: r.erro } };
+    if (typeof r === "string") obj[campoLink] = r;
+  }
+  return { obj };
+}
 
 export interface EstadoFormulario {
   erro?: string;
@@ -43,7 +60,9 @@ export async function criarEmenda(_: EstadoFormulario, form: FormData): Promise<
   const sessao = await exigirSessao();
   if (!podeCriarEmenda(sessao)) return { erro: "Seu perfil não pode cadastrar emendas." };
 
-  const r = esquemaEmenda.safeParse(formParaObjeto(form));
+  const lido = await lerFormularioEmenda(form, sessao);
+  if (lido.erroArquivo) return { erro: lido.erroArquivo.msg, erros: { [lido.erroArquivo.campo]: lido.erroArquivo.msg } };
+  const r = esquemaEmenda.safeParse(lido.obj);
   if (!r.success) return { erro: "Confira os campos destacados.", erros: errosDoZod(r.error.issues) };
   const dados = r.data;
 
@@ -91,7 +110,9 @@ export async function atualizarEmenda(
   if (!atual) return { erro: "Emenda não encontrada." };
   if (!podeEditarEmenda(sessao, atual)) return { erro: "Você não pode editar esta emenda." };
 
-  const r = esquemaEmenda.safeParse(formParaObjeto(form));
+  const lido = await lerFormularioEmenda(form, sessao);
+  if (lido.erroArquivo) return { erro: lido.erroArquivo.msg, erros: { [lido.erroArquivo.campo]: lido.erroArquivo.msg } };
+  const r = esquemaEmenda.safeParse(lido.obj);
   if (!r.success) return { erro: "Confira os campos destacados.", erros: errosDoZod(r.error.issues) };
   const dados = r.data;
   if (!gerenciaTudo(sessao) && dados.vereadorId !== sessao.vereadorId) {
@@ -158,13 +179,8 @@ export async function lancarExecucao(
   const r = esquemaExecucao.safeParse(formParaObjeto(form));
   if (!r.success) return { erro: "Confira os campos.", erros: errosDoZod(r.error.issues) };
   const d = r.data;
-  const valor = num(atual.valor) ?? 0;
-  if ([d.valorEmpenhado, d.valorLiquidado, d.valorPago].some((v) => v != null && (v < 0 || v > valor))) {
-    return { erro: "Os valores de execução devem ficar entre zero e o valor da emenda." };
-  }
-  if ((d.valorPago ?? 0) > (d.valorLiquidado ?? d.valorPago ?? 0) || (d.valorLiquidado ?? 0) > (d.valorEmpenhado ?? d.valorLiquidado ?? 0)) {
-    return { erro: "O pago não pode passar do liquidado, nem o liquidado do empenhado." };
-  }
+  const erro = erroExecucao(num(atual.valor) ?? 0, { empenhado: d.valorEmpenhado, liquidado: d.valorLiquidado, pago: d.valorPago });
+  if (erro) return { erro };
 
   const mudou = diferencas(atual, d);
   await prisma.emenda.update({

@@ -72,3 +72,36 @@ export async function salvarLimites(form: FormData) {
   });
   revalidatePath("/configuracoes");
 }
+
+export async function salvarProtocolo(form: FormData) {
+  const sessao = await exigirConfigurador();
+  const modo = form.get("modo") === "MANUAL" ? "MANUAL" : "AUTOMATICA";
+  const ano = Number(form.get("ano"));
+  if (!Number.isInteger(ano)) return;
+  await prisma.camara.update({ where: { id: sessao.camaraId }, data: { numeracaoProtocolo: modo } });
+  for (const tipo of Object.keys(TIPOS_PROPOSICAO) as TipoProposicaoChave[]) {
+    const bruto = String(form.get(`ultimo_${tipo}`) ?? "").trim();
+    const chave = { camaraId_tipo_ano: { camaraId: sessao.camaraId, tipo, ano } };
+    if (bruto === "") {
+      await prisma.ultimoNumeroProtocolo.deleteMany({ where: { camaraId: sessao.camaraId, tipo, ano } });
+      continue;
+    }
+    const ultimo = Number(bruto);
+    if (!Number.isInteger(ultimo) || ultimo < 0) continue;
+    await prisma.ultimoNumeroProtocolo.upsert({
+      where: chave,
+      create: { camaraId: sessao.camaraId, tipo, ano, ultimo },
+      update: { ultimo },
+    });
+  }
+  revalidatePath("/configuracoes");
+}
+
+export async function salvarOpcoesEmendas(form: FormData) {
+  const sessao = await exigirConfigurador();
+  await prisma.camara.update({
+    where: { id: sessao.camaraId },
+    data: { mostrarExecucaoPublica: form.get("mostrarExecucao") === "on" },
+  });
+  revalidatePath("/configuracoes");
+}

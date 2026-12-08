@@ -29,7 +29,7 @@ function Dica({ active, payload, label }: { active?: boolean; payload?: { name: 
 }
 
 /** Barras horizontais de aprovado x pago por grupo (vereador, área, região). */
-export function GraficoAprovadoPago({ dados }: { dados: Agrupamento[] }) {
+export function GraficoAprovadoPago({ dados, mostrarPago = true }: { dados: Agrupamento[]; mostrarPago?: boolean }) {
   const altura = Math.max(160, dados.length * 44 + 60);
   return (
     <ResponsiveContainer width="100%" height={altura}>
@@ -38,9 +38,11 @@ export function GraficoAprovadoPago({ dados }: { dados: Agrupamento[] }) {
         <XAxis type="number" tickFormatter={reaisCurto} tick={{ fill: TEXTO_SECUNDARIO, fontSize: 11 }} axisLine={false} tickLine={false} />
         <YAxis type="category" dataKey="nome" width={190} tick={{ fill: TEXTO_SECUNDARIO, fontSize: 12 }} axisLine={false} tickLine={false} />
         <Tooltip content={<Dica />} cursor={{ fill: "rgba(31,78,121,0.06)" }} />
-        <Legend verticalAlign="top" align="left" iconType="square" wrapperStyle={{ fontSize: 12, color: TEXTO_SECUNDARIO, paddingBottom: 8 }} />
-        <Bar dataKey="aprovado" name="Aprovado" fill={COR_APROVADO} radius={[0, 4, 4, 0]} />
-        <Bar dataKey="pago" name="Pago" fill={COR_PAGO} radius={[0, 4, 4, 0]} />
+        {mostrarPago && (
+          <Legend verticalAlign="top" align="left" iconType="square" wrapperStyle={{ fontSize: 12, color: TEXTO_SECUNDARIO, paddingBottom: 8 }} />
+        )}
+        <Bar dataKey="aprovado" name="Aprovado" fill={mostrarPago ? COR_APROVADO : COR_PAGO} radius={[0, 4, 4, 0]} />
+        {mostrarPago && <Bar dataKey="pago" name="Pago" fill={COR_PAGO} radius={[0, 4, 4, 0]} />}
       </BarChart>
     </ResponsiveContainer>
   );

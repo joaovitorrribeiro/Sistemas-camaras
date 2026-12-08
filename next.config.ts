@@ -4,10 +4,14 @@ import type { NextConfig } from "next";
 const noCodespaces = !!process.env.CODESPACES;
 
 const nextConfig: NextConfig = {
-  ...(noCodespaces && {
-    allowedDevOrigins: ["*.app.github.dev"],
-    experimental: { serverActions: { allowedOrigins: ["*.app.github.dev", "localhost:3000"] } },
-  }),
+  ...(noCodespaces && { allowedDevOrigins: ["*.app.github.dev"] }),
+  experimental: {
+    serverActions: {
+      // Permite enviar PDFs de até 10 MB (plano de trabalho, relatório de gestão) e planilhas
+      bodySizeLimit: "12mb",
+      ...(noCodespaces && { allowedOrigins: ["*.app.github.dev", "localhost:3000"] }),
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

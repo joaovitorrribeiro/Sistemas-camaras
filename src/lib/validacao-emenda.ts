@@ -14,7 +14,9 @@ const chaves = <T extends Record<string, string>>(o: T) => Object.keys(o) as [ke
 /** Converte "1.234,56" ou "1234.56" em número. */
 export function lerValorReais(v: string): number {
   const limpo = v.trim().replace(/[R$\s]/g, "");
-  const normalizado = limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : limpo;
+  // "50.000" (milhar sem centavos) é cinquenta mil, não cinquenta
+  const soMilhar = /^\d{1,3}(\.\d{3})+$/.test(limpo);
+  const normalizado = limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : soMilhar ? limpo.replace(/\./g, "") : limpo;
   return Number(normalizado);
 }
 

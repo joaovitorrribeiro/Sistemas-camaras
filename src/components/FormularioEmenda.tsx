@@ -61,6 +61,30 @@ export function FormularioEmenda({ acao, valores, vereadores, somenteLeitura, te
     </div>
   );
 
+  // Campo que aceita um link ou um PDF enviado (o PDF vira um link interno /arquivos/...)
+  const linkOuPdf = (campo: "planoTrabalhoUrl" | "relatorioGestaoUrl", campoArquivo: string, rotulo: string, inciso: string) => {
+    const atual = valores[campo];
+    return (
+      <div className="space-y-2">
+        <label className="rotulo" htmlFor={campo}>
+          <span className="mr-1 text-xs text-slate-400">{inciso}</span>
+          {rotulo}
+        </label>
+        <input id={campo} name={campo} defaultValue={atual} placeholder="Cole um link…" className="campo" disabled={somenteLeitura} />
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-slate-500">ou envie o PDF:</span>
+          <input name={campoArquivo} type="file" accept="application/pdf,.pdf" disabled={somenteLeitura} className="text-sm file:mr-2 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-1 file:text-sm hover:file:border-marca hover:file:text-marca" />
+        </div>
+        {atual && (
+          <a href={atual} target="_blank" rel="noreferrer" className="text-xs text-marca hover:underline">
+            {atual.startsWith("/arquivos/") ? "Ver PDF enviado ↗" : "Abrir link atual ↗"}
+          </a>
+        )}
+        {erro(campo)}
+      </div>
+    );
+  };
+
   return (
     <form action={enviar} className="space-y-8">
       <fieldset disabled={somenteLeitura || pendente} className="space-y-8">
@@ -155,8 +179,8 @@ export function FormularioEmenda({ acao, valores, vereadores, somenteLeitura, te
         <section className="space-y-4">
           <h2 className="font-semibold text-slate-800">Documentos e conta específica</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            {texto("planoTrabalhoUrl", "Link do plano de trabalho", { inciso: "IX" })}
-            {texto("relatorioGestaoUrl", "Link do relatório de gestão", { inciso: "X" })}
+            {linkOuPdf("planoTrabalhoUrl", "planoTrabalhoArquivo", "Plano de trabalho", "IX")}
+            {linkOuPdf("relatorioGestaoUrl", "relatorioGestaoArquivo", "Relatório de gestão", "X")}
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             {texto("banco", "Banco", { inciso: "XV" })}

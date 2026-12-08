@@ -14,9 +14,10 @@ interface Props {
   podeEditar: boolean;
   podeProtocolar: boolean;
   usoInicial: { usadas: number; cota: number };
+  numeracaoManual?: boolean;
 }
 
-export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, podeProtocolar, usoInicial }: Props) {
+export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, podeProtocolar, usoInicial, numeracaoManual }: Props) {
   const router = useRouter();
   const [ementa, setEmenta] = useState(ementaInicial);
   const [texto, setTexto] = useState(textoInicial);
@@ -26,6 +27,7 @@ export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, 
   const [resultado, setResultado] = useState<{ acao: AcaoEditor; r: RespostaIa } | null>(null);
   const [uso, setUso] = useState(usoInicial);
   const [acaoEmCurso, setAcaoEmCurso] = useState<AcaoEditor | null>(null);
+  const [numeroManual, setNumeroManual] = useState("");
   const [salvando, iniciarSalvar] = useTransition();
   const [, iniciarIa] = useTransition();
 
@@ -40,7 +42,8 @@ export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, 
     iniciarSalvar(async () => {
       const s = await salvarProposicao(id, { ementa, texto });
       if (s.erro) return setAviso({ tipo: "erro", msg: s.erro });
-      const r = await protocolarProposicao(id);
+      if (numeracaoManual && !numeroManual.trim()) return setAviso({ tipo: "erro", msg: "Informe o número do protocolo." });
+      const r = await protocolarProposicao(id, numeracaoManual ? Number(numeroManual) : undefined);
       if (r.erro) return setAviso({ tipo: "erro", msg: r.erro });
       setAviso({ tipo: "ok", msg: "Protocolada." });
       router.refresh();
@@ -109,9 +112,21 @@ export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, 
               {salvando ? "Salvando…" : "Salvar"}
             </button>
             {podeProtocolar && (
-              <button type="button" onClick={protocolar} disabled={salvando} className="botao-secundario">
-                Protocolar
-              </button>
+              <div className="flex items-center gap-2">
+                {numeracaoManual && (
+                  <input
+                    aria-label="Número do protocolo"
+                    placeholder="Nº"
+                    inputMode="numeric"
+                    value={numeroManual}
+                    onChange={(e) => setNumeroManual(e.target.value.replace(/\D/g, ""))}
+                    className="campo w-24"
+                  />
+                )}
+                <button type="button" onClick={protocolar} disabled={salvando} className="botao-secundario">
+                  Protocolar
+                </button>
+              </div>
             )}
             {alterado && <span className="text-sm text-amber-700">Alterações não salvas</span>}
             {aviso && <span className={`text-sm ${aviso.tipo === "erro" ? "text-red-700" : "text-emerald-700"}`}>{aviso.msg}</span>}

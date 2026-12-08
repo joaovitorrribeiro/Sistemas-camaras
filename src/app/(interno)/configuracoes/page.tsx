@@ -6,20 +6,27 @@ import { PERFIS, TIPOS_DOCUMENTO_REFERENCIA, TIPOS_PROPOSICAO, type PerfilChave,
 import { MODELOS_PADRAO } from "@/lib/ia/modelos-padrao";
 import { cotaDoPerfil, inicioDoMes, TETO_PADRAO_CAMARA, avaliarCota } from "@/lib/ia/cotas";
 import { num } from "@/lib/emendas";
-import { adicionarDocumento, alternarDocumento, excluirDocumento, salvarLimites, salvarModelo } from "./acoes";
+import { adicionarDocumento, alternarDocumento, excluirDocumento, salvarLimites, salvarModelo, salvarOpcoesEmendas, salvarProtocolo } from "./acoes";
 
 export default async function Configuracoes() {
   const sessao = await exigirSessao();
   if (!podeConfigurarBase(sessao)) redirect("/proposicoes");
 
   const inicio = inicioDoMes();
-  const [camara, documentos, modelos, usosMes] = await Promise.all([
+  const anoAtual = new Date().getFullYear();
+  const [camara, documentos, modelos, usosMes, ultimos, maiores] = await Promise.all([
     prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId } }),
     prisma.documentoReferencia.findMany({ where: { camaraId: sessao.camaraId }, orderBy: [{ tipo: "asc" }, { criadoEm: "asc" }] }),
     prisma.modeloDocumento.findMany({ where: { camaraId: sessao.camaraId } }),
     prisma.usoIa.findMany({
       where: { camaraId: sessao.camaraId, sucesso: true, criadoEm: { gte: inicio } },
       select: { custoEstimadoUsd: true, usuario: { select: { nome: true, perfil: true } } },
+    }),
+    prisma.ultimoNumeroProtocolo.findMany({ where: { camaraId: sessao.camaraId, ano: anoAtual } }),
+    prisma.proposicao.groupBy({
+      by: ["tipo"],
+      where: { camaraId: sessao.camaraId, ano: anoAtual },
+      _max: { numero: true },
     }),
   ]);
 
@@ -80,6 +87,66 @@ export default async function Configuracoes() {
           </div>
           <button className="botao-secundario">Salvar limites</button>
           <p className="w-full text-xs text-slate-500">Cotas em ações por usuário por mês. Ao atingir a cota, o usuário é avisado para falar com o administrador.</p>
+        </form>
+      </section>
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">Protocolo</h2>
+          <p className="text-sm text-slate-600">Como as proposições recebem número ao serem protocoladas.</p>
+        </div>
+        <form action={salvarProtocolo} className="cartao space-y-4">
+          <input type="hidden" name="ano" value={anoAtual} />
+          <fieldset className="space-y-2">
+            <label className="flex items-start gap-2 text-sm">
+              <input type="radio" name="modo" value="AUTOMATICA" defaultChecked={camara.numeracaoProtocolo === "AUTOMATICA"} className="mt-1" />
+              <span><span className="font-medium">Automática</span>: o sistema dá o próximo número de cada tipo no ano.</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="radio" name="modo" value="MANUAL" defaultChecked={camara.numeracaoProtocolo === "MANUAL"} className="mt-1" />
+              <span><span className="font-medium">Manual</span>: quem protocola digita o número. Útil quando a Câmara começa a usar o sistema com o ano já andando.</span>
+            </label>
+          </fieldset>
+          <div>
+            <p className="rotulo">Último número já usado em {anoAtual}, fora do sistema (opcional)</p>
+            <p className="mb-2 text-xs text-slate-500">Na numeração automática, o sistema continua a partir daqui. Ex.: se a última indicação do ano foi a 57, informe 57 e a próxima será a 58.</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {(Object.keys(TIPOS_PROPOSICAO) as TipoProposicaoChave[]).map((tipo) => {
+                const maior = maiores.find((m) => m.tipo === tipo)?._max.numero;
+                return (
+                  <div key={tipo}>
+                    <label className="text-sm text-slate-700" htmlFor={`ultimo_${tipo}`}>{TIPOS_PROPOSICAO[tipo]}</label>
+                    <input
+                      id={`ultimo_${tipo}`}
+                      name={`ultimo_${tipo}`}
+                      type="number"
+                      min={0}
+                      defaultValue={ultimos.find((u) => u.tipo === tipo)?.ultimo ?? ""}
+                      className="campo"
+                    />
+                    {maior ? <p className="mt-0.5 text-xs text-slate-500">Maior no sistema: {maior}</p> : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <button className="botao-secundario">Salvar protocolo</button>
+        </form>
+      </section>
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">Painel público de emendas</h2>
+        </div>
+        <form action={salvarOpcoesEmendas} className="cartao space-y-3">
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="mostrarExecucao" defaultChecked={camara.mostrarExecucaoPublica} className="mt-1" />
+            <span>
+              <span className="font-medium">Mostrar a execução (empenhado, liquidado e pago)</span>
+              <span className="block text-slate-600">Esses valores vêm da Prefeitura, pela planilha importada em Emendas. Desmarque para o painel mostrar só os dados de origem da emenda.</span>
+            </span>
+          </label>
+          <button className="botao-secundario">Salvar</button>
         </form>
       </section>
 

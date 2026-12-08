@@ -1,10 +1,11 @@
+import { BotaoVer } from "@/components/BotaoVer";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { verificarConformidade, resumirConformidade } from "@/lib/conformidade";
 import { num, paraConformidade } from "@/lib/emendas";
 import { AREAS, SITUACOES, formatarReais } from "@/lib/rotulos";
-import { podeCriarEmenda, gerenciaTudo } from "@/lib/permissoes";
+import { podeCriarEmenda, gerenciaTudo, podeMudarSituacao } from "@/lib/permissoes";
 import { SeloConformidade } from "@/components/SeloConformidade";
 
 export default async function Painel({ searchParams }: PageProps<"/emendas">) {
@@ -53,8 +54,11 @@ export default async function Painel({ searchParams }: PageProps<"/emendas">) {
                   <option key={x.exercicio} value={x.exercicio}>{x.exercicio}</option>
                 ))}
               </select>
-              <button className="botao-secundario">Ver</button>
+              <BotaoVer />
             </form>
+          )}
+          {podeMudarSituacao(sessao) && (
+            <Link href="/emendas/importar" className="botao-secundario">Importar execução</Link>
           )}
           {podeCriarEmenda(sessao) && (
             <Link href="/emendas/nova" className="botao">Nova emenda</Link>

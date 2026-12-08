@@ -10,21 +10,26 @@ export async function GET(request: Request, ctx: RouteContext<"/transparencia/[s
   const dados = await carregarTransparencia(slug, exercicio);
   if (!dados) return new Response("Câmara não encontrada", { status: 404 });
 
+  const exec = dados.camara.mostrarExecucaoPublica;
+  const origem = new URL(request.url).origin;
+  const absoluto = (link: string | null) => (link?.startsWith("/") ? origem + link : link);
+  // Sem a execução, o CSV termina na coluna da anuência do SUS
+  const corte = <T,>(linha: T[]) => (exec ? linha : linha.slice(0, 25));
   const csv = gerarCsv(
-    [
+    corte([
       "codigo", "exercicio", "numero_loa", "situacao", "vereador", "partido", "area", "objeto", "valor",
       "orgao_executor", "localidade", "regiao", "cronograma", "instrumentos", "plano_trabalho", "relatorio_gestao",
       "beneficiario", "cnpj", "data_recurso", "gestor_responsavel", "gnd", "banco", "agencia", "conta",
       "anuencia_sus", "empenhado", "liquidado", "pago", "execucao_atualizada_em", "execucao_fonte",
-    ],
-    dados.emendas.map((e) => [
+    ]),
+    dados.emendas.map((e) => corte([
       e.codigo, e.exercicio, e.numeroLoa, SITUACOES[e.situacao], e.vereador.nome, e.partidoNaEpoca, AREAS[e.area],
       e.objeto, numeroCsv(e.valorN), e.orgaoExecutor, e.localidade, e.regiao, e.cronograma, e.instrumentos,
-      e.planoTrabalhoUrl, e.relatorioGestaoUrl, e.beneficiarioNome, formatarCnpj(e.beneficiarioCnpj),
+      absoluto(e.planoTrabalhoUrl), absoluto(e.relatorioGestaoUrl), e.beneficiarioNome, formatarCnpj(e.beneficiarioCnpj),
       formatarData(e.dataRecurso), e.gestorResponsavel, e.gnd ? GNDS[e.gnd] : "", e.banco, e.agencia, e.conta,
       ANUENCIAS_SUS[e.anuenciaSus], numeroCsv(e.empenhadoN), numeroCsv(e.liquidadoN), numeroCsv(e.pagoN),
       formatarData(e.execucaoAtualizadaEm), e.execucaoFonte,
-    ]),
+    ])),
   );
 
   return new Response(csv, {

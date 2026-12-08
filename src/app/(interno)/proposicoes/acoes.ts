@@ -9,6 +9,7 @@ import { TIPOS_PROPOSICAO, type TipoProposicaoChave } from "@/lib/rotulos";
 import { MODELOS_PADRAO } from "@/lib/ia/modelos-padrao";
 import { executarIa } from "@/lib/ia/executar";
 import { mensagemProposicao, separarCorrecao, type AcaoIa } from "@/lib/ia/prompts";
+import { aplicarNumeroNoTexto, erroNumeroManual, proximoNumero } from "@/lib/protocolo";
 
 async function modeloDaCamara(camaraId: string, tipo: TipoProposicaoChave) {
   const proprio = await prisma.modeloDocumento.findUnique({ where: { camaraId_tipo: { camaraId, tipo } } });
@@ -58,33 +59,40 @@ export async function salvarProposicao(id: string, dados: { ementa: string; text
   return { ok: true };
 }
 
-export async function protocolarProposicao(id: string) {
+export async function protocolarProposicao(id: string, numeroManual?: number) {
   const { sessao, p } = await carregarParaEdicao(id);
   if (!p || p.situacao !== "RASCUNHO" || !podeEditarProposicao(sessao, p)) return { erro: "Não é possível protocolar." };
   if (!p.ementa.trim() || p.texto.trim().length < 50) return { erro: "Preencha a ementa e o texto antes de protocolar." };
   if (/\[PREENCHER:/i.test(p.texto)) return { erro: "Ainda há campos [PREENCHER] no texto." };
 
-  // Numeração sequencial por tipo e ano; o índice único evita número repetido
+  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId } });
+  const doTipo = { camaraId: sessao.camaraId, tipo: p.tipo, ano: p.ano };
+
+  // O índice único (Câmara, tipo, ano, número) impede número repetido mesmo com protocolos simultâneos
   for (let tentativa = 0; tentativa < 3; tentativa++) {
-    const ultimo = await prisma.proposicao.aggregate({
-      where: { camaraId: sessao.camaraId, tipo: p.tipo, ano: p.ano },
-      _max: { numero: true },
-    });
-    const numero = (ultimo._max.numero ?? 0) + 1;
+    let numero: number;
+    if (camara.numeracaoProtocolo === "MANUAL") {
+      const emUso = await prisma.proposicao.findMany({ where: { ...doTipo, numero: { not: null } }, select: { numero: true } });
+      const erro = erroNumeroManual(numeroManual, emUso.map((x) => x.numero!));
+      if (erro) return { erro };
+      numero = Number(numeroManual);
+    } else {
+      const [maior, informado] = await Promise.all([
+        prisma.proposicao.aggregate({ where: doTipo, _max: { numero: true } }),
+        prisma.ultimoNumeroProtocolo.findUnique({ where: { camaraId_tipo_ano: doTipo } }),
+      ]);
+      numero = proximoNumero(maior._max.numero, informado?.ultimo);
+    }
     try {
       await prisma.proposicao.update({
         where: { id },
-        data: {
-          numero,
-          situacao: "PROTOCOLADA",
-          protocoladaEm: new Date(),
-          texto: p.texto.replace(/Nº\s*_{2,}\/\s*(\d{4})/, `Nº ${numero}/$1`),
-        },
+        data: { numero, situacao: "PROTOCOLADA", protocoladaEm: new Date(), texto: aplicarNumeroNoTexto(p.texto, numero) },
       });
       revalidatePath(`/proposicoes/${id}`);
-      return { ok: true };
+      return { ok: true, numero };
     } catch (e) {
       if ((e as { code?: string }).code !== "P2002") throw e;
+      if (camara.numeracaoProtocolo === "MANUAL") return { erro: "Esse número acabou de ser usado. Escolha outro." };
     }
   }
   return { erro: "Não foi possível gerar o número. Tente de novo." };

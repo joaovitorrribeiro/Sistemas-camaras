@@ -74,6 +74,8 @@ Art. 161. A pauta da Ordem do Dia será publicada com antecedência mínima de 4
 
 async function main() {
   // Recomeça do zero (apenas dados de exemplo)
+  await prisma.arquivo.deleteMany();
+  await prisma.ultimoNumeroProtocolo.deleteMany();
   await prisma.usoIa.deleteMany();
   await prisma.proposicao.deleteMany();
   await prisma.modeloDocumento.deleteMany();

@@ -18,7 +18,10 @@ export default async function PaginaProposicao({ params }: PageProps<"/proposico
     },
   });
   if (!p || (ehGabinete(sessao) && p.autorId !== sessao.vereadorId)) notFound();
-  const cota = await situacaoCota(sessao);
+  const [cota, camara] = await Promise.all([
+    situacaoCota(sessao),
+    prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { numeracaoProtocolo: true } }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -38,6 +41,7 @@ export default async function PaginaProposicao({ params }: PageProps<"/proposico
         podeEditar={podeEditarProposicao(sessao, p)}
         podeProtocolar={p.situacao === "RASCUNHO" && podeEditarProposicao(sessao, p)}
         usoInicial={{ usadas: cota.usadasUsuario, cota: cota.cotaUsuario }}
+        numeracaoManual={camara.numeracaoProtocolo === "MANUAL"}
       />
 
       {p.usosIa.length > 0 && (

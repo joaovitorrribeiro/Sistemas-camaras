@@ -23,6 +23,10 @@ model Camara {
 
   // Limites de uso da IA (null = usa o padrão do sistema)
   tetoMensalAcoesIa Int?
+  // Protocolo: numeração automática ou digitada pela secretaria
+  numeracaoProtocolo ModoNumeracao @default(AUTOMATICA)
+  // Painel público de emendas: mostrar empenhado, liquidado e pago
+  mostrarExecucaoPublica Boolean @default(true)
   cotasPorPerfil    Json? // { "VEREADOR": 150, "ASSESSOR": 300, ... }
 
   usuarios     Usuario[]
@@ -32,6 +36,39 @@ model Camara {
   modelos      ModeloDocumento[]
   proposicoes  Proposicao[]
   usosIa       UsoIa[]
+  arquivos     Arquivo[]
+  ultimosNumeros UltimoNumeroProtocolo[]
+}
+
+enum ModoNumeracao {
+  AUTOMATICA
+  MANUAL
+}
+
+// "Último número já usado" por tipo e ano, para a numeração automática continuar de onde a Câmara parou
+model UltimoNumeroProtocolo {
+  camaraId String
+  camara   Camara         @relation(fields: [camaraId], references: [id])
+  tipo     TipoProposicao
+  ano      Int
+  ultimo   Int
+
+  @@id([camaraId, tipo, ano])
+}
+
+// Arquivos enviados (PDF do plano de trabalho, relatório de gestão...). Públicos por serem de transparência.
+model Arquivo {
+  id         String   @id @default(cuid())
+  camaraId   String
+  camara     Camara   @relation(fields: [camaraId], references: [id])
+  nome       String
+  tipoMime   String
+  tamanho    Int
+  conteudo   Bytes
+  enviadoPor String?
+  criadoEm   DateTime @default(now())
+
+  @@index([camaraId])
 }
 
 enum Perfil {

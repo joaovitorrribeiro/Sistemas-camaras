@@ -1,3 +1,4 @@
+import { BotaoVer } from "@/components/BotaoVer";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { resumirTransparencia } from "@/lib/transparencia";
@@ -28,6 +29,7 @@ export default async function PainelPublico({ params, searchParams }: PageProps<
   const dados = await carregarTransparencia(slug, typeof exParam === "string" ? exParam : undefined);
   if (!dados) notFound();
   const { camara, exercicios, exercicio, emendas, ultimaAtualizacao } = dados;
+  const exec = camara.mostrarExecucaoPublica;
 
   const resumo = resumirTransparencia(
     emendas.map((e) => ({
@@ -60,7 +62,7 @@ export default async function PainelPublico({ params, searchParams }: PageProps<
               <select id="exercicio" name="exercicio" defaultValue={exercicio} className="campo w-auto">
                 {exercicios.map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
-              <button className="botao-secundario">Ver</button>
+              <BotaoVer />
             </form>
           )}
           {exercicio && (
@@ -75,25 +77,29 @@ export default async function PainelPublico({ params, searchParams }: PageProps<
         <p className="cartao text-slate-600">Nenhuma emenda aprovada publicada até o momento.</p>
       ) : (
         <>
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <section className={`grid gap-4 sm:grid-cols-2 ${exec ? "lg:grid-cols-4" : ""}`}>
             <Indicador titulo="Emendas aprovadas" valor={String(resumo.quantidade)} />
             <Indicador titulo="Valor aprovado" valor={formatarReais(resumo.aprovado)} />
-            <Indicador titulo="Empenhado" valor={formatarReais(resumo.empenhado)} detalhe={`Liquidado: ${formatarReais(resumo.liquidado)}`} />
-            <Indicador titulo="Pago" valor={formatarReais(resumo.pago)} detalhe={`${resumo.percentualPago}% do aprovado`} />
+            {exec && (
+              <>
+                <Indicador titulo="Empenhado" valor={formatarReais(resumo.empenhado)} detalhe={`Liquidado: ${formatarReais(resumo.liquidado)}`} />
+                <Indicador titulo="Pago" valor={formatarReais(resumo.pago)} detalhe={`${resumo.percentualPago}% do aprovado`} />
+              </>
+            )}
           </section>
 
           <section className="grid gap-6 lg:grid-cols-2">
             <div className="cartao lg:col-span-2">
-              <h2 className="mb-2 font-semibold">Por vereador: aprovado e pago</h2>
-              <GraficoAprovadoPago dados={resumo.porVereador} />
+              <h2 className="mb-2 font-semibold">{exec ? "Por vereador: aprovado e pago" : "Valor aprovado por vereador"}</h2>
+              <GraficoAprovadoPago dados={resumo.porVereador} mostrarPago={exec} />
             </div>
             <div className="cartao">
               <h2 className="mb-2 font-semibold">Por área</h2>
-              <GraficoAprovadoPago dados={resumo.porArea} />
+              <GraficoAprovadoPago dados={resumo.porArea} mostrarPago={exec} />
             </div>
             <div className="cartao">
               <h2 className="mb-2 font-semibold">Por bairro ou região</h2>
-              <GraficoAprovadoPago dados={resumo.porRegiao} />
+              <GraficoAprovadoPago dados={resumo.porRegiao} mostrarPago={exec} />
             </div>
           </section>
 
@@ -107,8 +113,8 @@ export default async function PainelPublico({ params, searchParams }: PageProps<
                   <th className="px-4 py-2 font-medium">Objeto</th>
                   <th className="px-4 py-2 font-medium">Beneficiário</th>
                   <th className="px-4 py-2 text-right font-medium">Aprovado</th>
-                  <th className="px-4 py-2 text-right font-medium">Empenhado</th>
-                  <th className="px-4 py-2 text-right font-medium">Pago</th>
+                  {exec && <th className="px-4 py-2 text-right font-medium">Empenhado</th>}
+                  {exec && <th className="px-4 py-2 text-right font-medium">Pago</th>}
                   <th className="px-4 py-2 font-medium">Situação</th>
                 </tr>
               </thead>
@@ -131,11 +137,11 @@ export default async function PainelPublico({ params, searchParams }: PageProps<
                       {e.beneficiarioCnpj && <span className="block text-xs text-slate-500">{formatarCnpj(e.beneficiarioCnpj)}</span>}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">{formatarReais(e.valorN)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{formatarReais(e.empenhadoN)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{formatarReais(e.pagoN)}</td>
+                    {exec && <td className="px-4 py-3 text-right tabular-nums">{formatarReais(e.empenhadoN)}</td>}
+                    {exec && <td className="px-4 py-3 text-right tabular-nums">{formatarReais(e.pagoN)}</td>}
                     <td className="px-4 py-3">
                       {SITUACOES[e.situacao]}
-                      {e.execucaoAtualizadaEm && (
+                      {exec && e.execucaoAtualizadaEm && (
                         <span className="block text-xs text-slate-500">
                           Execução em {formatarData(e.execucaoAtualizadaEm)}{e.execucaoFonte ? ` · ${e.execucaoFonte}` : ""}
                         </span>
@@ -150,8 +156,8 @@ export default async function PainelPublico({ params, searchParams }: PageProps<
       )}
 
       <footer className="text-xs text-slate-500">
-        Dados de origem legislativa informados pela Câmara. Valores de empenho, liquidação e pagamento informados pela
-        Prefeitura, com a fonte e a data indicadas em cada emenda.
+        Dados de origem legislativa informados pela Câmara.
+        {exec && " Valores de empenho, liquidação e pagamento informados pela Prefeitura, com a fonte e a data indicadas em cada emenda."}
       </footer>
     </div>
   );
