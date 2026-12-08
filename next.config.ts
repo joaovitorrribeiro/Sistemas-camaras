@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
+// No GitHub Codespaces o sistema é acessado por um endereço *.app.github.dev
+const noCodespaces = !!process.env.CODESPACES;
+
 const nextConfig: NextConfig = {
+  ...(noCodespaces && {
+    allowedDevOrigins: ["*.app.github.dev"],
+    experimental: { serverActions: { allowedOrigins: ["*.app.github.dev", "localhost:3000"] } },
+  }),
   turbopack: {
     rules: {
       "*.css": {

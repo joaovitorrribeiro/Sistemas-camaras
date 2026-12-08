@@ -23,6 +23,18 @@ Tramitação completa (comissões, pareceres, votação) fica para uma fase segu
 - **Controle de custo:** cota mensal por perfil (vereador 150, assessor 300, secretaria 1000...), teto da Câmara com alerta em 70% e 90%, limite de tamanho do texto enviado. Cada uso fica registrado (quem, quando, ação, tokens, custo estimado) para auditoria.
 - A IA nunca deve inventar dados: onde falta informação, deixa `[PREENCHER: ...]`, e o protocolo é bloqueado enquanto houver esses marcadores.
 
+## Testando sem instalar nada (GitHub Codespaces)
+
+1. No GitHub, abra o repositório e escolha o branch do PR (ou `main`, depois do merge).
+2. Clique no botão verde **Code** > aba **Codespaces** > **Create codespace on ...**.
+3. Espere uns 3 a 5 minutos: o ambiente instala tudo, cria o banco e os dados de exemplo sozinho.
+4. O sistema abre numa nova aba do navegador. Se não abrir, vá na aba **Ports** e clique no endereço da porta 3000.
+5. Entre com `secretaria@valeverde.mg.leg.br` e senha `camara123`.
+
+Para ligar a IA no Codespaces: em github.com > Settings > Codespaces > **Secrets**, crie `ANTHROPIC_API_KEY` com a sua chave e libere para este repositório. Depois recrie o codespace.
+
+O Codespaces tem uma cota gratuita mensal. Pare o codespace quando terminar (github.com/codespaces > ... > Stop).
+
 ## Rodando localmente
 
 Pré-requisitos: Node 22+ e Docker (ou um PostgreSQL 16).
