@@ -1,6 +1,6 @@
 import { SEPARADOR_ALTERACOES, type AcaoIa } from "./prompts";
 
-/
+/**
  * MODO DEMONSTRAÇÃO (só para gravar o vídeo de apresentação).
  * Ligado com IA_DEMO=1: os botões de IA respondem com textos simulados, sem chamar a API.
  * Não vai para produção.
@@ -211,7 +211,7 @@ export function respostaDemo(acao: AcaoIa, mensagem: string): string {
   }
 }
 
-/ Tokens plausíveis para o painel de custo mostrar números reais de uso. */
+/** Tokens plausíveis para o painel de custo mostrar números reais de uso. */
 export function tokensDemo(acao: AcaoIa, mensagem: string, resposta: string) {
   const entrada = Math.round(mensagem.length / 3.5);
   return {

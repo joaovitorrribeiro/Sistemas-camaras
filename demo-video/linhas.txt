@@ -1,0 +1,37 @@
+Esta é uma demonstração do assistente de inteligência artificial para Câmaras Municipais. Ele redige, corrige e analisa proposições no padrão de cada Câmara, monta a pauta e publica a transparência das emendas.
+Cada Câmara tem seus dados separados, e cada usuário entra com o seu próprio perfil.
+Aqui ficam todas as proposições da Câmara, com a situação de cada uma.
+Vamos aos botões de inteligência artificial do editor.
+A vereadora não precisa escrever o documento. Ela só descreve a ideia, em poucas linhas, e clica em Redigir.
+Em segundos, a indicação está pronta, no modelo oficial da Câmara, citando o artigo do Regimento Interno.
+Com um clique, a minuta vai para o documento. A pessoa sempre revisa: o assistente nunca protocola sozinho.
+O botão Gerar ementa resume o objeto em uma frase.
+E o Analisar confere o Regimento, a competência e a técnica legislativa, antes do protocolo.
+Agora é salvar e protocolar. A numeração é automática, por tipo e ano, e já entra no texto.
+Agora, um projeto de lei escrito às pressas, com erros.
+A análise aponta um risco sério: o artigo segundo obriga o Executivo a agir, o que pode ser vício de iniciativa. E lista os problemas de redação, com sugestões.
+O Corrigir arruma o português, a numeração dos artigos e o padrão do modelo, sem mudar o mérito. E mostra tudo o que foi alterado.
+Texto corrigido, salvo e protocolado.
+Agora, a pauta da sessão.
+As proposições protocoladas já aparecem aqui. A secretaria marca quais entram, informa a data e pode deixar uma observação.
+A pauta sai pronta, na ordem do Regimento: expediente, ordem do dia e explicações pessoais. E pode ser editada antes de publicar.
+Agora, o que torna o assistente personalizado para cada Câmara.
+Aqui a Câmara acompanha o uso no mês e o custo estimado. As ações desta demonstração já aparecem contadas.
+Cada perfil tem uma cota mensal, e a Câmara tem um teto, com alertas em setenta e noventa por cento.
+O protocolo pode ser automático ou manual. Se a Câmara começa no meio do ano, basta informar o último número usado, e o sistema continua a sequência.
+Esta é a base da Câmara: Regimento Interno, Lei Orgânica e outras normas, que o assistente consulta em toda resposta.
+E os modelos oficiais de cada documento. A Câmara define o padrão, e o assistente segue.
+Agora, as emendas parlamentares, conforme a instrução normativa do Tribunal de Contas de Minas Gerais.
+O painel mostra as emendas por ano, e o selo indica quantos dos dezessete itens obrigatórios cada uma já tem.
+Aqui aparecem os valores empenhados, liquidados e pagos, colunas opcionais para cada Câmara.
+No cadastro, cada campo traz o número do item da norma.
+O plano de trabalho e o relatório de gestão podem ser um link ou um arquivo PDF.
+A execução vem da Prefeitura: basta importar a planilha, e o sistema encontra cada emenda pelo número.
+Antes de gravar, ele mostra o que vai mudar.
+Pronto: execução atualizada, com a fonte e a data registradas.
+Por fim, o portal da transparência, com link público para o site da Câmara.
+O cidadão vê os totais aprovados, empenhados e pagos,
+gráficos por vereador, por área e por bairro,
+e a lista completa de cada emenda.
+E pode baixar todos os dados em planilha, como pede a norma.
+Menos tempo redigindo, mais segurança jurídica e transparência. Inteligência artificial treinada no Regimento e nos modelos da sua Câmara.

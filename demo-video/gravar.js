@@ -5,7 +5,7 @@ const path = require('path');
 
 const B = 'http://localhost:3000';
 const W = 1440, H = 900;
-const OUT = '/home/claude/demo/video';
+const OUT = '/home/claude/demo/video2';
 const ANO = new Date().getFullYear();
 
 const INIT = `
@@ -56,10 +56,26 @@ async function leg(texto, sub) {
   const html = texto ? texto + (sub ? `<small>${sub}</small>` : '') : '';
   await page.evaluate((h) => window.__setLeg(h), html);
 }
-async function cartao(k, t, p, ms = 4500) {
+const DUR = JSON.parse(fs.readFileSync('/home/claude/demo/narr/durs.json', 'utf8'));
+const INICIOS = [];
+let T0 = 0, fimFala = 0;
+async function narr(i) {
+  const agora = Date.now();
+  if (fimFala + 350 > agora) await page.waitForTimeout(fimFala + 350 - agora);
+  INICIOS[i] = (Date.now() - T0) / 1000;
+  fimFala = Date.now() + DUR[i] * 1000;
+}
+async function ateFimFala(extra = 0) {
+  const r = fimFala + extra - Date.now();
+  if (r > 0) await page.waitForTimeout(r);
+}
+async function cartao(k, t, p, ms = 4500, n = null) {
   await leg('');
+  if (n !== null) await ateFimFala(0);
   await page.evaluate(([k, t, p]) => window.__card(k, t, p), [k, t, p]);
-  await esperar(ms);
+  const ini = Date.now();
+  if (n !== null) { await narr(n); await esperar(400); await ateFimFala(700); }
+  const r = ms - (Date.now() - ini); if (r > 0) await esperar(r);
   await page.evaluate(() => window.__card());
 }
 async function mover(loc) {
@@ -146,6 +162,7 @@ async function prepararArquivos(ctx) {
 
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: OUT, size: { width: W, height: H } }, acceptDownloads: true, locale: 'pt-BR' });
   await ctx.addInitScript(INIT);
+  T0 = Date.now();
   page = await ctx.newPage();
   const marcas = [];
   const t0 = Date.now();
@@ -153,22 +170,25 @@ async function prepararArquivos(ctx) {
 
   // ===== ABERTURA =====
   await ir('/login');
-  await cartao('Demonstração', 'Assistente de IA para Câmaras Municipais', 'Redige, corrige e analisa proposições no padrão de cada Câmara, monta a pauta da sessão e publica a transparência das emendas (IN TCE-MG 05/2025).', 6000);
+  await cartao('Demonstração', 'Assistente de IA para Câmaras Municipais', 'Redige, corrige e analisa proposições no padrão de cada Câmara, monta a pauta da sessão e publica a transparência das emendas (IN TCE-MG 05/2025).', 6000, 0);
 
   // ===== 1. LOGIN =====
   marca('login');
+  await narr(1);
   await leg('1. Acesso seguro', 'Cada Câmara tem seus dados separados e cada usuário entra com o seu perfil');
   await esperar(1500);
   await digitar(page.locator('#email'), 'secretaria@valeverde.mg.leg.br', 35);
   await digitar(page.locator('#senha'), 'camara123', 60);
   await clicar(page.locator('button[type=submit]'), 200);
   await page.waitForURL(/proposicoes/); await page.waitForLoadState('networkidle');
+  await narr(2);
   await leg('Lista de proposições da Câmara', 'Indicações, requerimentos, moções e projetos, com a situação de cada um');
   await esperar(3500);
 
   // ===== 2. REDIGIR =====
-  await cartao('Parte 1', 'Botões de IA no editor', 'Redigir · Gerar ementa · Analisar · Corrigir', 3500);
+  await cartao('Parte 1', 'Botões de IA no editor', 'Redigir · Gerar ementa · Analisar · Corrigir', 3500, 3);
   marca('redigir');
+  await narr(4);
   await leg('2. A vereadora só descreve a ideia em poucas linhas', 'A IA escreve a indicação completa no modelo oficial da Câmara');
   await clicar(page.getByRole('link', { name: 'Indicação (rascunho)' }), 300);
   await page.waitForURL(/proposicoes\/c/); await page.waitForLoadState('networkidle'); await esperar(1200);
@@ -177,10 +197,12 @@ async function prepararArquivos(ctx) {
   await leg('Clique em "Redigir"…', 'A IA usa o Regimento Interno, os modelos e o padrão de linguagem desta Câmara');
   await clicar(page.getByRole('button', { name: 'Redigir', exact: true }), 300);
   await page.getByRole('button', { name: 'Aplicar ao texto' }).waitFor({ timeout: 20000 });
+  await narr(5);
   await leg('Pronto: indicação redigida em segundos', 'Já cita o artigo do Regimento e segue a estrutura do modelo oficial');
   await rolarAte(page.getByRole('heading', { name: 'Redigir' }), 100);
   await rolarDentro('aside .max-h-96', 6000);
   await esperar(800);
+  await narr(6);
   await leg('"Aplicar ao texto" coloca a minuta no documento', 'O servidor ou vereador revisa: a IA nunca protocola sozinha');
   await clicar(page.getByRole('button', { name: 'Aplicar ao texto' }), 1200);
   await rolar(0, 1200);
@@ -190,6 +212,7 @@ async function prepararArquivos(ctx) {
   // ===== 3. EMENTA =====
   marca('ementa');
   await rolar(0, 900);
+  await narr(7);
   await leg('3. "Gerar ementa": resumo do objeto em uma frase');
   await clicar(page.getByRole('button', { name: 'Gerar ementa' }), 300);
   await page.getByRole('button', { name: 'Usar como ementa' }).waitFor({ timeout: 20000 });
@@ -200,6 +223,7 @@ async function prepararArquivos(ctx) {
 
   // ===== 4. ANALISAR indicação =====
   marca('analisar-ind');
+  await narr(8);
   await leg('4. "Analisar": confere Regimento, competência e técnica legislativa antes do protocolo');
   await clicar(page.getByRole('button', { name: 'Analisar' }), 300);
   await page.getByRole('heading', { name: 'Analisar' }).waitFor({ timeout: 20000 });
@@ -211,6 +235,7 @@ async function prepararArquivos(ctx) {
   // ===== 5. PROTOCOLO AUTOMÁTICO =====
   marca('protocolo');
   await rolar(0, 800);
+  await narr(9);
   await leg('5. Salvar e protocolar', 'Numeração automática por tipo e ano, sem repetir número');
   await clicar(page.getByRole('button', { name: 'Salvar' }), 1200);
   await clicar(page.getByRole('button', { name: 'Protocolar' }), 2500);
@@ -222,12 +247,14 @@ async function prepararArquivos(ctx) {
   // ===== 6. PROJETO DE LEI: ANALISAR + CORRIGIR =====
   marca('pl');
   await ir('/proposicoes');
+  await narr(10);
   await leg('6. Agora um projeto de lei escrito às pressas, com erros', 'Vamos analisar e corrigir com a IA');
   await esperar(1500);
   await clicar(page.getByRole('link', { name: 'Projeto de Lei (rascunho)' }), 300);
   await page.waitForURL(/proposicoes\/c/); await page.waitForLoadState('networkidle'); await esperar(1000);
   await mover(page.locator('#texto'));
   await esperar(3500);
+  await narr(11);
   await leg('"Analisar" aponta riscos jurídicos', 'Ex.: vício de iniciativa, conflito com o Regimento, técnica legislativa (LC 95/1998)');
   await clicar(page.getByRole('button', { name: 'Analisar' }), 300);
   await page.getByRole('heading', { name: 'Analisar' }).waitFor({ timeout: 20000 });
@@ -239,6 +266,7 @@ async function prepararArquivos(ctx) {
   await rolar(0, 800);
 
   marca('corrigir');
+  await narr(12);
   await leg('7. "Corrigir": português, padrão do modelo e numeração dos artigos', 'Sem mudar o mérito. E mostra a lista do que foi alterado');
   await clicar(page.getByRole('button', { name: 'Corrigir' }), 300);
   await page.getByRole('button', { name: 'Aplicar ao texto' }).waitFor({ timeout: 20000 });
@@ -249,6 +277,7 @@ async function prepararArquivos(ctx) {
   await esperar(5500);
   await clicar(page.getByRole('button', { name: 'Aplicar ao texto' }), 800);
   await rolar(0, 800);
+  await narr(13);
   await leg('Texto corrigido aplicado ao documento', 'Agora é salvar e protocolar');
   await mover(page.locator('#texto'));
   await esperar(3000);
@@ -259,9 +288,10 @@ async function prepararArquivos(ctx) {
   await esperar(2000);
 
   // ===== 7. PAUTA =====
-  await cartao('Parte 2', 'Pauta da sessão com IA', 'A secretaria escolhe as proposições e a IA organiza conforme a ordem dos trabalhos do Regimento', 3500);
+  await cartao('Parte 2', 'Pauta da sessão com IA', 'A secretaria escolhe as proposições e a IA organiza conforme a ordem dos trabalhos do Regimento', 3500, 14);
   marca('pauta');
   await ir('/pauta');
+  await narr(15);
   await leg('8. Criar pauta: as proposições protocoladas já aparecem aqui', 'Basta marcar quais entram, informar a sessão e a data');
   await esperar(2500);
   await clicar(page.locator('#data'), 300);
@@ -271,22 +301,26 @@ async function prepararArquivos(ctx) {
   await esperar(500);
   await clicar(page.getByRole('button', { name: 'Criar pauta com IA' }), 300);
   await page.locator('textarea.font-serif').waitFor({ timeout: 20000 });
+  await narr(16);
   await leg('Pauta pronta, na ordem do Regimento Interno', 'Expediente, Ordem do Dia, explicações pessoais… e pode ser editada antes de publicar');
   await esperar(2500);
   await rolarDentro('textarea.font-serif', 9000);
   await clicar(page.getByRole('button', { name: /Marcar proposições/ }), 2500);
 
   // ===== 8. BASE DA CÂMARA =====
-  await cartao('Parte 3', 'IA personalizada para cada Câmara', 'Regimento, Lei Orgânica e modelos da própria Câmara · protocolo configurável · controle de custo', 4000);
+  await cartao('Parte 3', 'IA personalizada para cada Câmara', 'Regimento, Lei Orgânica e modelos da própria Câmara · protocolo configurável · controle de custo', 4000, 17);
   marca('base');
   await ir('/configuracoes');
+  await narr(18);
   await leg('9. Uso da IA no mês, com custo estimado', 'Cada ação desta demonstração já aparece contada aqui');
   await esperar(4500);
   await mover(page.locator('#teto'));
+  await narr(19);
   await leg('Cota mensal por perfil e teto da Câmara', 'Alertas em 70% e 90%: a Câmara nunca é surpreendida na fatura');
   await esperar(4500);
   const protocolo = page.getByRole('heading', { name: 'Protocolo', exact: true });
   await rolarAte(protocolo, 110);
+  await narr(20);
   await leg('10. Protocolo: numeração automática ou manual', 'Para a Câmara que começa no meio do ano: informe o último número usado e o sistema continua');
   await esperar(2500);
   await clicar(page.locator('input[name=modo][value=MANUAL]'), 1200);
@@ -304,18 +338,21 @@ async function prepararArquivos(ctx) {
   }
   await esperar(1500);
   await rolarAte(page.getByRole('heading', { name: 'Documentos de referência' }), 110);
+  await narr(21);
   await leg('11. Base da Câmara: o que a IA conhece', 'Regimento Interno, Lei Orgânica e outras normas, que a IA consulta em toda resposta');
   await esperar(5000);
   await rolarAte(page.getByRole('heading', { name: 'Modelos de documento' }), 110);
+  await narr(22);
   await leg('Modelos oficiais de cada tipo de documento', 'A Câmara ajusta o padrão e as regras de redação; a IA segue à risca');
   await esperar(3000);
   await rolar(await page.evaluate(() => window.scrollY + 500), 2500);
   await esperar(2000);
 
   // ===== 9. EMENDAS =====
-  await cartao('Parte 4', 'Emendas parlamentares', 'Os 17 itens da IN TCE-MG 05/2025, documentos por link ou PDF e execução importada da planilha da Prefeitura', 4500);
+  await cartao('Parte 4', 'Emendas parlamentares', 'Os 17 itens da IN TCE-MG 05/2025, documentos por link ou PDF e execução importada da planilha da Prefeitura', 4500, 23);
   marca('emendas');
   await ir('/emendas');
+  await narr(24);
   await leg('12. Painel de emendas por ano', 'O selo mostra quantos dos 17 itens obrigatórios cada emenda já tem');
   await esperar(3000);
   await clicar(page.locator('select').first(), 300);
@@ -323,16 +360,19 @@ async function prepararArquivos(ctx) {
   await esperar(500);
   await clicar(page.getByRole('button', { name: 'Ver' }), 300);
   await page.waitForLoadState('networkidle'); await esperar(2500);
+  await narr(25);
   await leg('Emendas de ' + ANO + ' com empenhado, liquidado e pago', 'Colunas de execução opcionais, ligadas ou não por cada Câmara');
   await esperar(3500);
   await ir('/emendas?exercicio=' + (ANO + 1));
   await clicar(page.getByRole('link', { name: `EMD-${ANO + 1}-0001` }), 300);
   await page.waitForLoadState('networkidle'); await esperar(1500);
+  await narr(26);
   await leg('13. Cadastro da emenda com os 17 itens da IN 05/2025', 'Cada campo traz o número do item da norma');
   await esperar(3000);
   await rolar(600, 2500); await esperar(2000);
   const arquivoPlano = page.locator('input[type=file]').first();
   await rolarAte(arquivoPlano, 300);
+  await narr(27);
   await leg('Plano de trabalho e relatório de gestão: link OU arquivo PDF', 'Aqui anexamos o PDF do plano de trabalho');
   await esperar(2000);
   await mover(arquivoPlano);
@@ -344,6 +384,7 @@ async function prepararArquivos(ctx) {
 
   marca('importar');
   await ir('/emendas/importar');
+  await narr(28);
   await leg('14. Execução das emendas: importar a planilha da Prefeitura', 'Excel ou CSV. O sistema casa cada linha pelo número da emenda');
   await esperar(3500);
   const inArq = page.locator('input[name=arquivo]');
@@ -354,27 +395,33 @@ async function prepararArquivos(ctx) {
   await page.locator('table').first().waitFor({ timeout: 20000 });
   await esperar(500);
   await rolarAte(page.locator('table').first(), 200);
+  await narr(29);
   await leg('Prévia: mostra o que vai mudar antes de gravar', 'Valores atuais e novos de empenhado, liquidado e pago');
   await esperar(6000);
   await rolar(0, 800);
   const conf = page.getByRole('button', { name: /^Gravar \d/ }).first();
   await clicar(conf, 2500);
+  await narr(30);
   await leg('Execução atualizada', 'O painel público mostra a fonte e a data de cada informação');
   await esperar(3500);
 
   // ===== 10. PAINEL PÚBLICO =====
-  await cartao('Parte 5', 'Portal da transparência das emendas', 'Link público para colocar no site da Câmara, sem login', 3500);
+  await cartao('Parte 5', 'Portal da transparência das emendas', 'Link público para colocar no site da Câmara, sem login', 3500, 31);
   marca('transparencia');
   await ir('/transparencia/vale-verde');
+  await narr(32);
   await leg('15. Painel público de emendas', 'Totais aprovado, empenhado e pago, atualizados');
   await esperar(4000);
   await rolar(380, 2000);
+  await narr(33);
   await leg('Gráficos por vereador, por área e por bairro');
   await esperar(4500);
   await rolar(1400, 2500);
+  await narr(34);
   await leg('Lista completa com beneficiário, CNPJ e situação de cada emenda');
   await esperar(4000);
   await rolar(0, 1500);
+  await narr(35);
   await leg('Dados abertos: baixe tudo em CSV com um clique', 'Atende à exigência de dados abertos da IN 05/2025');
   const dl = page.waitForEvent('download').catch(() => null);
   await clicar(page.getByRole('link', { name: /Baixar dados/ }).or(page.getByRole('button', { name: /Baixar dados/ })).first(), 300);
@@ -383,7 +430,7 @@ async function prepararArquivos(ctx) {
 
   // ===== ENCERRAMENTO =====
   await leg('');
-  await cartao('Câmara Municipal com IA', 'Menos tempo redigindo, mais segurança jurídica', 'IA treinada no Regimento e nos modelos da sua Câmara · pauta automática · protocolo · transparência das emendas conforme o TCE-MG', 7000);
+  await cartao('Câmara Municipal com IA', 'Menos tempo redigindo, mais segurança jurídica', 'IA treinada no Regimento e nos modelos da sua Câmara · pauta automática · protocolo · transparência das emendas conforme o TCE-MG', 7000, 36);
   marca('fim');
 
   const video = page.video();
@@ -391,6 +438,7 @@ async function prepararArquivos(ctx) {
   const vp = await video.path();
   fs.renameSync(vp, path.join(OUT, 'bruto.webm'));
   fs.writeFileSync(path.join(OUT, 'marcas.json'), JSON.stringify(marcas, null, 1));
+  fs.writeFileSync(path.join(OUT, 'inicios.json'), JSON.stringify(INICIOS));
   console.log('ok', marcas);
   await browser.close();
 })().catch(async (e) => { console.error('ERRO', e); try { await page.screenshot({ path: OUT + '/erro.png' }); } catch {} process.exit(1); });
