@@ -74,7 +74,29 @@ export const TIPOS_PROPOSICAO = {
   PROJETO_RESOLUCAO: "Projeto de Resolução",
   PROJETO_DECRETO_LEGISLATIVO: "Projeto de Decreto Legislativo",
 } as const;
-export type TipoProposicaoChave = keyof typeof TIPOS_PROPOSICAO;
+/** Tipos que o sistema já traz, com modelo padrão. */
+export type TipoPadraoChave = keyof typeof TIPOS_PROPOSICAO;
+/** "OUTRO" é um tipo criado pela própria Câmara; o nome vem do modelo (ex.: "Ofício", "Parecer jurídico"). */
+export type TipoProposicaoChave = TipoPadraoChave | "OUTRO";
+
+/** Nome do tipo para mostrar: o do sistema, ou o nome dado pela Câmara. */
+export function nomeDoTipo(tipo: TipoProposicaoChave, nomeTipo?: string | null): string {
+  if (tipo === "OUTRO") return nomeTipo?.trim() || "Outro documento";
+  return TIPOS_PROPOSICAO[tipo];
+}
+
+/** Valor do campo "Tipo" nos formulários: "INDICACAO" ou "OUTRO:Ofício". */
+export function valorDoTipo(tipo: TipoProposicaoChave, nomeTipo?: string | null): string {
+  return tipo === "OUTRO" ? `OUTRO:${nomeTipo ?? ""}` : tipo;
+}
+
+export function lerValorDoTipo(valor: string): { tipo: TipoProposicaoChave; nomeTipo: string } | null {
+  if (valor.startsWith("OUTRO:")) {
+    const nomeTipo = valor.slice(6).trim();
+    return nomeTipo ? { tipo: "OUTRO", nomeTipo } : null;
+  }
+  return valor in TIPOS_PROPOSICAO ? { tipo: valor as TipoPadraoChave, nomeTipo: "" } : null;
+}
 
 export const SITUACOES_PROPOSICAO = {
   RASCUNHO: "Rascunho",
@@ -94,6 +116,7 @@ export const TIPOS_DOCUMENTO_REFERENCIA = {
 export type TipoDocumentoReferenciaChave = keyof typeof TIPOS_DOCUMENTO_REFERENCIA;
 
 /** Número de exibição: "Indicação nº 12/2026". */
-export function identificacaoProposicao(p: { tipo: TipoProposicaoChave; numero: number | null; ano: number }) {
-  return p.numero ? `${TIPOS_PROPOSICAO[p.tipo]} nº ${p.numero}/${p.ano}` : `${TIPOS_PROPOSICAO[p.tipo]} (rascunho)`;
+export function identificacaoProposicao(p: { tipo: TipoProposicaoChave; nomeTipo?: string | null; numero: number | null; ano: number }) {
+  const nome = nomeDoTipo(p.tipo, p.nomeTipo);
+  return p.numero ? `${nome} nº ${p.numero}/${p.ano}` : `${nome} (rascunho)`;
 }

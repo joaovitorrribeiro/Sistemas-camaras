@@ -7,11 +7,17 @@ export function proximoNumero(maiorNoSistema: number | null | undefined, ultimoI
 }
 
 /** Valida o número digitado no modo manual. Retorna a mensagem de erro, ou null se estiver ok. */
-export function erroNumeroManual(valor: unknown, numerosEmUso: number[]): string | null {
+export function erroNumeroManual(
+  valor: unknown,
+  numerosEmUso: number[],
+  textos = { oQue: "do protocolo", onde: "para este tipo neste ano" },
+): string | null {
   const n = Number(valor);
-  if (!Number.isInteger(n) || n <= 0) return "Informe o número do protocolo (inteiro maior que zero).";
+  if (valor == null || String(valor).trim() === "" || !Number.isInteger(n) || n <= 0) {
+    return `Informe o número ${textos.oQue} (inteiro maior que zero).`;
+  }
   if (n > 99999) return "Número muito alto.";
-  if (numerosEmUso.includes(n)) return `O número ${n} já está em uso para este tipo neste ano.`;
+  if (numerosEmUso.includes(n)) return `O número ${n} já está em uso ${textos.onde}.`;
   return null;
 }
 

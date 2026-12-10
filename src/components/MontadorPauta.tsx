@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { confirmarPauta, gerarPauta } from "@/app/(interno)/pauta/acoes";
+import { SeloAssinado } from "./SeloAssinado";
 
-interface Item { id: string; identificacao: string; autor: string; ementa: string }
+interface Item { id: string; identificacao: string; autor: string; ementa: string; pdfAssinado?: { url: string; oficial: boolean } | null }
 
 export function MontadorPauta({ proposicoes }: { proposicoes: Item[] }) {
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set(proposicoes.map((p) => p.id)));
@@ -55,7 +56,7 @@ export function MontadorPauta({ proposicoes }: { proposicoes: Item[] }) {
                 <label className="flex gap-2 rounded p-1 hover:bg-slate-50">
                   <input type="checkbox" checked={selecionadas.has(p.id)} onChange={() => alternar(p.id)} />
                   <span>
-                    <span className="font-medium">{p.identificacao}</span> · {p.autor}
+                    <span className="font-medium">{p.identificacao}</span> · {p.autor} <SeloAssinado pdf={p.pdfAssinado ?? null} />
                     <span className="block text-xs text-slate-500">{p.ementa}</span>
                   </span>
                 </label>

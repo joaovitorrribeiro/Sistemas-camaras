@@ -2,11 +2,14 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { podeConfigurarBase } from "@/lib/permissoes";
-import { PERFIS, TIPOS_DOCUMENTO_REFERENCIA, TIPOS_PROPOSICAO, type PerfilChave, type TipoProposicaoChave } from "@/lib/rotulos";
+import { PERFIS, TIPOS_DOCUMENTO_REFERENCIA, TIPOS_PROPOSICAO, type PerfilChave, type TipoPadraoChave } from "@/lib/rotulos";
+import { ConfigGovbr } from "@/components/ConfigGovbr";
 import { MODELOS_PADRAO } from "@/lib/ia/modelos-padrao";
 import { cotaDoPerfil, inicioDoMes, TETO_PADRAO_CAMARA, avaliarCota } from "@/lib/ia/cotas";
 import { num } from "@/lib/emendas";
 import { adicionarDocumento, alternarDocumento, excluirDocumento, salvarLimites, salvarModelo, salvarOpcoesEmendas, salvarProtocolo } from "./acoes";
+import { ConfigNumeracaoEmendas } from "@/components/ConfigNumeracaoEmendas";
+import { ModelosProprios } from "@/components/ModelosProprios";
 
 export default async function Configuracoes() {
   const sessao = await exigirSessao();
@@ -25,7 +28,7 @@ export default async function Configuracoes() {
     prisma.ultimoNumeroProtocolo.findMany({ where: { camaraId: sessao.camaraId, ano: anoAtual } }),
     prisma.proposicao.groupBy({
       by: ["tipo"],
-      where: { camaraId: sessao.camaraId, ano: anoAtual },
+      where: { camaraId: sessao.camaraId, ano: anoAtual, tipo: { not: "OUTRO" } },
       _max: { numero: true },
     }),
   ]);
@@ -39,7 +42,7 @@ export default async function Configuracoes() {
     g.qtd++;
     porUsuario.set(u.usuario.nome, g);
   }
-  const modeloDe = (tipo: TipoProposicaoChave) => modelos.find((m) => m.tipo === tipo) ?? { ...MODELOS_PADRAO[tipo], padrao: true };
+  const modeloDe = (tipo: TipoPadraoChave) => modelos.find((m) => m.tipo === tipo && m.nome === "") ?? { ...MODELOS_PADRAO[tipo], padrao: true };
   const tamanhoBase = documentos.filter((d) => d.ativo).reduce((s, d) => s + d.conteudo.length, 0);
 
   return (
@@ -111,7 +114,7 @@ export default async function Configuracoes() {
             <p className="rotulo">Último número já usado em {anoAtual}, fora do sistema (opcional)</p>
             <p className="mb-2 text-xs text-slate-500">Na numeração automática, o sistema continua a partir daqui. Ex.: se a última indicação do ano foi a 57, informe 57 e a próxima será a 58.</p>
             <div className="grid gap-3 sm:grid-cols-3">
-              {(Object.keys(TIPOS_PROPOSICAO) as TipoProposicaoChave[]).map((tipo) => {
+              {(Object.keys(TIPOS_PROPOSICAO) as TipoPadraoChave[]).map((tipo) => {
                 const maior = maiores.find((m) => m.tipo === tipo)?._max.numero;
                 return (
                   <div key={tipo}>
@@ -134,6 +137,8 @@ export default async function Configuracoes() {
         </form>
       </section>
 
+      <ConfigGovbr camara={camara} />
+
       <section className="space-y-4">
         <div>
           <h2 className="text-lg font-semibold">Painel público de emendas</h2>
@@ -149,6 +154,8 @@ export default async function Configuracoes() {
           <button className="botao-secundario">Salvar</button>
         </form>
       </section>
+
+      <ConfigNumeracaoEmendas camaraId={sessao.camaraId} modo={camara.numeracaoEmendas} />
 
       <section className="space-y-4">
         <div>
@@ -209,7 +216,7 @@ export default async function Configuracoes() {
           <h2 className="text-lg font-semibold">Modelos de documento</h2>
           <p className="text-sm text-slate-600">O padrão oficial da Câmara para cada tipo. A IA redige e corrige seguindo estes modelos.</p>
         </div>
-        {(Object.keys(TIPOS_PROPOSICAO) as TipoProposicaoChave[]).map((tipo) => {
+        {(Object.keys(TIPOS_PROPOSICAO) as TipoPadraoChave[]).map((tipo) => {
           const m = modeloDe(tipo);
           return (
             <details key={tipo} className="cartao">
@@ -232,6 +239,7 @@ export default async function Configuracoes() {
             </details>
           );
         })}
+        <ModelosProprios camaraId={sessao.camaraId} />
       </section>
     </div>
   );

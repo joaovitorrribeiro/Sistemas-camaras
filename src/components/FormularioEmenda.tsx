@@ -35,9 +35,11 @@ interface Props {
   vereadores: { id: string; nome: string; partido: string }[];
   somenteLeitura?: boolean;
   textoBotao: string;
+  /** Câmara com numeração manual de emendas: mostra o campo do número (só no cadastro) */
+  numeroManual?: boolean;
 }
 
-export function FormularioEmenda({ acao, valores, vereadores, somenteLeitura, textoBotao }: Props) {
+export function FormularioEmenda({ acao, valores, vereadores, somenteLeitura, textoBotao, numeroManual }: Props) {
   const [estado, enviar, pendente] = useActionState(acao, {});
   const erro = (campo: string) =>
     estado.erros?.[campo] ? <p className="mt-1 text-xs text-red-700">{estado.erros[campo]}</p> : null;
@@ -92,6 +94,14 @@ export function FormularioEmenda({ acao, valores, vereadores, somenteLeitura, te
           <h2 className="font-semibold text-slate-800">Identificação</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             {texto("exercicio", "Exercício (LOA)", { tipo: "number" })}
+            {numeroManual && (
+              <div>
+                <label className="rotulo" htmlFor="numeroEmenda">Número da emenda</label>
+                <input id="numeroEmenda" name="numeroEmenda" type="number" min={1} required className="campo" />
+                <p className="mt-1 text-xs text-slate-500">A Câmara usa numeração manual. O código fica EMD-ano-número.</p>
+                {erro("numeroEmenda")}
+              </div>
+            )}
             <div>
               <label className="rotulo" htmlFor="vereadorId">
                 <span className="mr-1 text-xs text-slate-400">I</span>Vereador autor

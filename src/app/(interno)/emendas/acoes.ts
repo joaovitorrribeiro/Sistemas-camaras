@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { esquemaEmenda, esquemaExecucao, formParaObjeto } from "@/lib/validacao-emenda";
-import { montarCodigo, num } from "@/lib/emendas";
+import { maiorSequencial, montarCodigo, num, sequencialDoCodigo } from "@/lib/emendas";
+import { erroNumeroManual, proximoNumero } from "@/lib/protocolo";
 import { podeCriarEmenda, podeEditarEmenda, podeMudarSituacao, gerenciaTudo } from "@/lib/permissoes";
 import { SITUACOES, type SituacaoChave } from "@/lib/rotulos";
 import type { Prisma } from "@/generated/prisma/client";
@@ -73,15 +74,30 @@ export async function criarEmenda(_: EstadoFormulario, form: FormData): Promise<
   const vereador = await prisma.vereador.findFirst({ where: { id: dados.vereadorId, camaraId: sessao.camaraId } });
   if (!vereador) return { erro: "Vereador não encontrado nesta Câmara." };
 
+  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { numeracaoEmendas: true } });
+  const manual = camara.numeracaoEmendas === "MANUAL";
+  const doExercicio = { camaraId: sessao.camaraId, exercicio: dados.exercicio };
+
   let id = "";
   for (let tentativa = 0; tentativa < 3 && !id; tentativa++) {
-    const qtd = await prisma.emenda.count({ where: { camaraId: sessao.camaraId, exercicio: dados.exercicio } });
+    const codigos = (await prisma.emenda.findMany({ where: doExercicio, select: { codigo: true } })).map((e) => e.codigo);
+    let numero: number;
+    if (manual) {
+      // Número digitado por quem cadastra (Câmara que começou a usar o sistema com a sequência andando)
+      const emUso = codigos.map(sequencialDoCodigo).filter((n): n is number => n != null);
+      const erro = erroNumeroManual(form.get("numeroEmenda"), emUso, { oQue: "da emenda", onde: `em ${dados.exercicio}` });
+      if (erro) return { erro, erros: { numeroEmenda: erro } };
+      numero = Number(form.get("numeroEmenda"));
+    } else {
+      const informado = await prisma.ultimoNumeroEmenda.findUnique({ where: { camaraId_exercicio: doExercicio } });
+      numero = proximoNumero(maiorSequencial(codigos), informado?.ultimo) + tentativa;
+    }
     try {
       const emenda = await prisma.emenda.create({
         data: {
           ...dados,
           camaraId: sessao.camaraId,
-          codigo: montarCodigo(dados.exercicio, qtd + 1 + tentativa),
+          codigo: montarCodigo(dados.exercicio, numero),
           partidoNaEpoca: vereador.partido,
           historicos: {
             create: { usuarioId: sessao.usuarioId, acao: "CRIACAO", alteracoes: {} },
@@ -92,6 +108,7 @@ export async function criarEmenda(_: EstadoFormulario, form: FormData): Promise<
     } catch (e) {
       // Código repetido por cadastro simultâneo: tenta o próximo número
       if ((e as { code?: string }).code !== "P2002") throw e;
+      if (manual) return { erro: "Esse número acabou de ser usado. Escolha outro.", erros: { numeroEmenda: "Número em uso." } };
     }
   }
   if (!id) return { erro: "Não foi possível gerar o código da emenda. Tente de novo." };

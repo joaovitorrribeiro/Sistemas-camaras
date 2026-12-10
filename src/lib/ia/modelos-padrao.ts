@@ -1,10 +1,10 @@
-import type { TipoProposicaoChave } from "../rotulos";
+import type { TipoPadraoChave } from "../rotulos";
 
 /**
  * Modelos iniciais usados quando a Câmara ainda não cadastrou os seus.
  * Na implantação, eles são trocados pelos modelos oficiais do cliente.
  */
-export const MODELOS_PADRAO: Record<TipoProposicaoChave, { estrutura: string; instrucoes: string }> = {
+export const MODELOS_PADRAO: Record<TipoPadraoChave, { estrutura: string; instrucoes: string }> = {
   INDICACAO: {
     estrutura: `INDICAÇÃO Nº ___/[ANO]
 

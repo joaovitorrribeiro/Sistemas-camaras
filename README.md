@@ -1,4 +1,4 @@
-# Câmara Transparente
+# V5 Legis AI
 
 Plataforma de IA para Câmaras Municipais de Minas Gerais. O foco é um **assistente legislativo personalizado por Câmara**: ao criar uma proposição, a pessoa usa botões como *Redigir*, *Corrigir*, *Analisar*, *Gerar ementa* e *Criar pauta*, e a IA trabalha com o Regimento Interno, a Lei Orgânica e os modelos oficiais daquela Câmara.
 
@@ -7,6 +7,7 @@ Módulos:
 | Módulo | O que faz |
 |---|---|
 | **Proposições + IA** (núcleo) | Editor de indicação, requerimento, moção, projetos de lei, resolução e decreto legislativo. Começa no modelo oficial da Câmara. Botões de IA, protocolo com numeração automática ou manual (configurável por Câmara, com "último número usado" para quem começa no meio do ano). |
+| **Pergunte à IA** | Chat de dúvidas que responde **só sobre administração pública** (processo legislativo, licitações, orçamento, emendas, servidores, LRF, transparência...). Usa o Regimento e a Lei Orgânica da Câmara e cita a base legal. Qualquer outro assunto é recusado com uma mensagem padrão. |
 | **Pauta** | A secretaria escolhe as proposições protocoladas e a IA monta a pauta na ordem do Regimento. |
 | **Base da Câmara** | Documentos de referência (Regimento, Lei Orgânica, leis), modelos por tipo de documento, cotas de uso e painel de consumo/custo. |
 | **Emendas impositivas** (opcional) | Cadastro com os 17 itens do art. 7º da IN TCE-MG 05/2025, verificador "X de 17", plano de trabalho e relatório de gestão por link ou PDF, execução lançada à mão ou importada da planilha da Prefeitura (Excel/CSV), histórico. |
@@ -21,7 +22,21 @@ Tramitação completa (comissões, pareceres, votação) fica para uma fase segu
 - Instruções fixas de escopo legislativo + a base da Câmara vão em toda chamada, com **cache de prompt** (a parte repetida custa ~5% do preço normal).
 - No Sonnet, se um pedido for recusado pelos filtros de segurança, a API tenta de novo num modelo alternativo automaticamente.
 - **Controle de custo:** cota mensal por perfil (vereador 150, assessor 300, secretaria 1000...), teto da Câmara com alerta em 70% e 90%, limite de tamanho do texto enviado. Cada uso fica registrado (quem, quando, ação, tokens, custo estimado) para auditoria.
+- **Pergunte à IA** tem duas barreiras de tema: um filtro rápido (Haiku) classifica a pergunta antes de responder; fora do tema, devolve a mensagem padrão e o modelo principal nem é chamado. Se passar, o Sonnet responde com instruções que também mandam recusar fora do tema (pega conversas que desviam aos poucos). Cada pergunta conta 1 ação da cota; as recusadas ficam registradas como `PERGUNTA_FORA_TEMA`.
 - A IA nunca deve inventar dados: onde falta informação, deixa `[PREENCHER: ...]`, e o protocolo é bloqueado enquanto houver esses marcadores.
+
+## Assinatura com Gov.br
+
+Cada proposição tem o bloco **Assinatura**, com duas opções:
+
+- **Integrada** (botão *Assinar com Gov.br*): o sistema gera o PDF, leva o usuário ao login do Gov.br (OAuth, `scope=sign`), recebe a autorização, pede à API do ITI a assinatura do hash SHA-256 (`assinarPKCS7`) e embute o pacote PKCS#7 no PDF (assinatura PAdES, visível em qualquer leitor de PDF e no validar.iti.gov.br). O PDF assinado fica guardado na proposição.
+- **Manual** (plano B, sempre disponível): *Baixar PDF*, assinar em [assinador.iti.br](https://assinador.iti.br) e enviar o PDF assinado. O sistema confere se o arquivo tem assinatura digital e mostra quem assinou.
+
+A integrada é configurada **por Câmara** em *Base da Câmara > Assinatura com Gov.br*: desativada, **simulação** (tela de teste no lugar do Gov.br, código `12345`, assinatura sem valor jurídico), homologação do ITI ou produção. Cada Câmara precisa se credenciar na API de assinatura do Gov.br (pedido do gestor do órgão, já integrado ao Login Único; o endereço de retorno tem que ser do domínio do órgão) e informar o `client_id` e o segredo recebidos. O segredo fica cifrado no banco.
+
+Ao protocolar, a assinatura da versão salva do texto vira o **documento oficial** da proposição. O selo "✓ Assinado", com link para esse PDF, aparece na lista de proposições e na pauta. Em *Base da Câmara* dá para ligar **Exigir documento assinado para protocolar** (desligado por padrão).
+
+Manual do ITI: https://manual-integracao-assinatura-eletronica.servicos.gov.br/
 
 ## Testando sem instalar nada (GitHub Codespaces)
 
@@ -30,6 +45,7 @@ Tramitação completa (comissões, pareceres, votação) fica para uma fase segu
 3. Espere uns 3 a 5 minutos: o ambiente instala tudo, cria o banco e os dados de exemplo sozinho.
 4. O sistema abre numa nova aba do navegador. Se não abrir, vá na aba **Ports** e clique no endereço da porta 3000.
 5. Entre com `secretaria@valeverde.mg.leg.br` e senha `camara123`.
+   Para cadastrar usuários, entre como administrador (`admin@valeverde.mg.leg.br`, mesma senha) e abra **Usuários**. Cada usuário novo recebe uma senha provisória e cria a própria senha no primeiro acesso.
 
 Para ligar a IA no Codespaces: em github.com > Settings > Codespaces > **Secrets**, crie `ANTHROPIC_API_KEY` com a sua chave e libere para este repositório. Depois recrie o codespace.
 
@@ -104,4 +120,5 @@ tests/                      testes unitários
 - O Regimento do seed é um trecho fictício: carregar o Regimento real de uma Câmara para os testes.
 - Documentos de referência entram como texto colado ou `.txt`; upload de PDF/Word e busca por trechos (RAG) para bases grandes vêm depois.
 - Extração de emendas de PDF pela IA.
-- Assinatura gov.br / ICP-Brasil e tramitação completa.
+- Assinatura: hoje cada assinatura gera um PDF assinado próprio. Várias assinaturas no mesmo PDF (coautores) e certificado ICP-Brasil (token/A3) vêm depois. Os endereços de produção do ITI são confirmados quando a Câmara recebe as credenciais.
+- Tramitação completa.

@@ -21,7 +21,7 @@ export async function entrar(_: { erro?: string }, form: FormData): Promise<{ er
     vereadorId: usuario.vereadorId,
     nome: usuario.nome,
   });
-  redirect("/proposicoes");
+  redirect(usuario.trocarSenha ? "/trocar-senha" : "/proposicoes");
 }
 
 export async function sair() {

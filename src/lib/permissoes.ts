@@ -60,3 +60,8 @@ export function podeMontarPauta(a: Ator) {
 export function podeConfigurarBase(a: Ator) {
   return gerenciaTudo(a);
 }
+
+/** Cadastro de usuários: só o administrador da Câmara (o "responsável" definido na implantação). */
+export function podeGerenciarUsuarios(a: Ator) {
+  return a.perfil === "ADMIN";
+}
