@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { podeConfigurarBase } from "@/lib/permissoes";
+import { cifrar } from "@/lib/assinatura/segredo";
 import { PERFIS, TIPOS_DOCUMENTO_REFERENCIA, TIPOS_PROPOSICAO, type TipoDocumentoReferenciaChave, type TipoProposicaoChave } from "@/lib/rotulos";
 
 const LIMITE_DOCUMENTO = 2_000_000; // caracteres
@@ -102,6 +103,40 @@ export async function salvarOpcoesEmendas(form: FormData) {
   await prisma.camara.update({
     where: { id: sessao.camaraId },
     data: { mostrarExecucaoPublica: form.get("mostrarExecucao") === "on" },
+  });
+  revalidatePath("/configuracoes");
+}
+
+const MODOS_GOVBR = ["DESATIVADA", "SIMULACAO", "HOMOLOGACAO", "PRODUCAO"] as const;
+
+function urlOuNulo(v: FormDataEntryValue | null): string | null {
+  const t = String(v ?? "").trim();
+  if (!t) return null;
+  try {
+    const u = new URL(t);
+    return u.protocol === "https:" || u.hostname === "localhost" ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function salvarGovbr(form: FormData) {
+  const sessao = await exigirConfigurador();
+  const modo = MODOS_GOVBR.find((m) => m === form.get("modo")) ?? "DESATIVADA";
+  const segredo = String(form.get("clientSecret") ?? "").trim();
+  await prisma.camara.update({
+    where: { id: sessao.camaraId },
+    data: {
+      govbrModo: modo,
+      govbrClientId: String(form.get("clientId") ?? "").trim() || null,
+      // Em branco = mantém o segredo já guardado
+      ...(segredo ? { govbrClientSecret: cifrar(segredo) } : {}),
+      ...(form.get("apagarSegredo") === "on" ? { govbrClientSecret: null } : {}),
+      govbrUrlOauth: urlOuNulo(form.get("urlOauth")),
+      govbrUrlApi: urlOuNulo(form.get("urlApi")),
+      govbrRedirectUri: urlOuNulo(form.get("redirectUri")),
+      exigirAssinaturaProtocolo: form.get("exigirAssinatura") === "on",
+    },
   });
   revalidatePath("/configuracoes");
 }

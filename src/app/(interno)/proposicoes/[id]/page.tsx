@@ -6,10 +6,12 @@ import { ehGabinete, podeEditarProposicao } from "@/lib/permissoes";
 import { SITUACOES_PROPOSICAO, formatarDataHora, identificacaoProposicao } from "@/lib/rotulos";
 import { situacaoCota } from "@/lib/ia/executar";
 import { EditorProposicao } from "@/components/EditorProposicao";
+import { PainelAssinatura } from "@/components/PainelAssinatura";
 
-export default async function PaginaProposicao({ params }: PageProps<"/proposicoes/[id]">) {
+export default async function PaginaProposicao({ params, searchParams }: PageProps<"/proposicoes/[id]">) {
   const sessao = await exigirSessao();
   const { id } = await params;
+  const { assinatura, motivo } = await searchParams;
   const p = await prisma.proposicao.findFirst({
     where: { id, camaraId: sessao.camaraId },
     include: {
@@ -42,6 +44,12 @@ export default async function PaginaProposicao({ params }: PageProps<"/proposico
         podeProtocolar={p.situacao === "RASCUNHO" && podeEditarProposicao(sessao, p)}
         usoInicial={{ usadas: cota.usadasUsuario, cota: cota.cotaUsuario }}
         numeracaoManual={camara.numeracaoProtocolo === "MANUAL"}
+      />
+
+      <PainelAssinatura
+        sessao={sessao}
+        proposicao={p}
+        aviso={{ resultado: typeof assinatura === "string" ? assinatura : undefined, motivo: typeof motivo === "string" ? motivo : undefined }}
       />
 
       {p.usosIa.length > 0 && (

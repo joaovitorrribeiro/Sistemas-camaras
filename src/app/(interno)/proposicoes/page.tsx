@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SeloAssinado } from "@/components/SeloAssinado";
+import { incluirPdfAssinado, pdfAssinadoDe } from "@/lib/assinatura/servico";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { filtroProposicoes, podeCriarProposicao } from "@/lib/permissoes";
@@ -11,7 +13,7 @@ export default async function Proposicoes({ searchParams }: PageProps<"/proposic
 
   const proposicoes = await prisma.proposicao.findMany({
     where: { camaraId: sessao.camaraId, ...filtroProposicoes(sessao), ...filtroTipo },
-    include: { autor: true },
+    include: { autor: true, ...incluirPdfAssinado },
     orderBy: { atualizadaEm: "desc" },
     take: 200,
   });
@@ -55,7 +57,9 @@ export default async function Proposicoes({ searchParams }: PageProps<"/proposic
                 </td>
                 <td className="px-4 py-3">{p.autor.nome}</td>
                 <td className="max-w-md truncate px-4 py-3" title={p.ementa}>{p.ementa || <span className="text-slate-400">sem ementa</span>}</td>
-                <td className="px-4 py-3">{SITUACOES_PROPOSICAO[p.situacao]}</td>
+                <td className="px-4 py-3">
+                  <span className="flex flex-wrap items-center gap-2">{SITUACOES_PROPOSICAO[p.situacao]} <SeloAssinado pdf={pdfAssinadoDe(p)} /></span>
+                </td>
                 <td className="px-4 py-3">{formatarData(p.atualizadaEm)}</td>
               </tr>
             ))}

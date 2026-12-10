@@ -4,13 +4,14 @@ import { exigirSessao } from "@/lib/sessao";
 import { podeMontarPauta } from "@/lib/permissoes";
 import { identificacaoProposicao } from "@/lib/rotulos";
 import { MontadorPauta } from "@/components/MontadorPauta";
+import { incluirPdfAssinado, pdfAssinadoDe } from "@/lib/assinatura/servico";
 
 export default async function Pauta() {
   const sessao = await exigirSessao();
   if (!podeMontarPauta(sessao)) redirect("/proposicoes");
   const protocoladas = await prisma.proposicao.findMany({
     where: { camaraId: sessao.camaraId, situacao: "PROTOCOLADA" },
-    include: { autor: true },
+    include: { autor: true, ...incluirPdfAssinado },
     orderBy: [{ tipo: "asc" }, { numero: "asc" }],
   });
 
@@ -26,6 +27,7 @@ export default async function Pauta() {
           identificacao: identificacaoProposicao(p),
           autor: p.autor.nome,
           ementa: p.ementa,
+          pdfAssinado: pdfAssinadoDe(p),
         }))}
       />
     </div>
