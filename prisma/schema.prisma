@@ -340,7 +340,7 @@ model UsoIa {
   usuario            Usuario     @relation(fields: [usuarioId], references: [id])
   proposicaoId       String?
   proposicao         Proposicao? @relation(fields: [proposicaoId], references: [id], onDelete: SetNull)
-  acao               String // REDIGIR, CORRIGIR, ANALISAR, EMENTA, PAUTA
+  acao               String // REDIGIR, CORRIGIR, ANALISAR, EMENTA, PAUTA, PERGUNTA, PERGUNTA_FORA_TEMA
   modelo             String
   sucesso            Boolean
   tokensEntrada      Int         @default(0)
