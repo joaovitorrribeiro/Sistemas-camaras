@@ -38,6 +38,21 @@ Ao protocolar, a assinatura da versão salva do texto vira o **documento oficial
 
 Manual do ITI: https://manual-integracao-assinatura-eletronica.servicos.gov.br/
 
+## Reuniões e atas
+
+Em **Reuniões e atas**, a secretaria grava a reunião e a IA escreve a ata no modelo da Câmara, junto com presenças, votações, encaminhamentos, pauta da próxima reunião e pendências (com caixa para marcar como feita).
+
+Formas de gravar:
+
+- **Celular, presencial** (sempre ligada): *Gravar agora*. O áudio vai para o próprio aparelho (IndexedDB) a cada 10 segundos e é enviado em partes de 10 minutos. Sem internet, fica guardado e é enviado sozinho quando a conexão volta (ou ao abrir a tela de novo). A tela pede para ficar ligada (Wake Lock). A página precisa ser aberta com internet.
+- **Arquivo** (sempre ligada): áudio ou vídeo gravado de outra forma. Arquivos acima de 25 MB têm o áudio extraído e cortado em partes no próprio navegador.
+- **Reunião online**, cada uma ligável em *Base da Câmara > Gravação de reuniões e atas*:
+  - **Aba do navegador** (Chrome/Edge no computador, custo zero): grava o som da aba do Meet/Zoom/Teams misturado com o microfone de quem grava.
+  - **Google Meet**: depois da reunião, busca a transcrição feita pelo próprio Meet (Meet REST API, `meetings.space.readonly`). Exige Google Workspace pago com transcrição ligada e uma credencial OAuth no Google Cloud. Tem modo simulação.
+  - **Robô participante** (Recall.ai): entra pelo link, grava e transcreve. Tem modo simulação.
+
+A IA do Claude não ouve áudio: a **transcrição** usa um serviço compatível com a API da OpenAI (`/audio/transcriptions`, padrão `whisper-1`, US$ 0,006/min), com chave por Câmara ou `OPENAI_API_KEY`. Em **simulação** (padrão), usa uma transcrição de exemplo com os vereadores da Câmara. Sem `ANTHROPIC_API_KEY`, a ata sai como **demonstração**. Os custos (transcrição, robô e ata) entram no painel de uso de *Base da Câmara*.
+
 ## Testando sem instalar nada (GitHub Codespaces)
 
 1. No GitHub, abra o repositório e escolha o branch do PR (ou `main`, depois do merge).
@@ -98,7 +113,7 @@ npm run build
 
 - **Vereador e assessor**: veem e editam só as proposições e emendas do próprio gabinete, enquanto estão em rascunho.
 - **Secretaria e administrador**: tudo da Câmara, protocolo, pauta, base da Câmara, cotas, situação e execução das emendas.
-- **Jurídico**: consulta tudo e usa *Analisar*.
+- **Jurídico**: consulta tudo e usa *Analisar*. Vê as atas das reuniões, mas não grava.
 
 Cada Câmara só enxerga os próprios dados (todas as consultas filtram pela Câmara da sessão).
 

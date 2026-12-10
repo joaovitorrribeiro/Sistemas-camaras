@@ -10,8 +10,10 @@ import { num } from "@/lib/emendas";
 import { adicionarDocumento, alternarDocumento, excluirDocumento, salvarLimites, salvarModelo, salvarOpcoesEmendas, salvarProtocolo } from "./acoes";
 import { ConfigNumeracaoEmendas } from "@/components/ConfigNumeracaoEmendas";
 import { ModelosProprios } from "@/components/ModelosProprios";
+import { ConfigReunioes } from "@/components/reunioes/ConfigReunioes";
 
-export default async function Configuracoes() {
+export default async function Configuracoes({ searchParams }: PageProps<"/configuracoes">) {
+  const { meet } = await searchParams;
   const sessao = await exigirSessao();
   if (!podeConfigurarBase(sessao)) redirect("/proposicoes");
 
@@ -23,7 +25,7 @@ export default async function Configuracoes() {
     prisma.modeloDocumento.findMany({ where: { camaraId: sessao.camaraId } }),
     prisma.usoIa.findMany({
       where: { camaraId: sessao.camaraId, sucesso: true, criadoEm: { gte: inicio } },
-      select: { custoEstimadoUsd: true, usuario: { select: { nome: true, perfil: true } } },
+      select: { acao: true, custoEstimadoUsd: true, usuario: { select: { nome: true, perfil: true } } },
     }),
     prisma.ultimoNumeroProtocolo.findMany({ where: { camaraId: sessao.camaraId, ano: anoAtual } }),
     prisma.proposicao.groupBy({
@@ -36,6 +38,9 @@ export default async function Configuracoes() {
   const teto = camara.tetoMensalAcoesIa ?? TETO_PADRAO_CAMARA;
   const situacao = avaliarCota({ usadasUsuario: 0, cotaUsuario: 1, usadasCamara: usosMes.length, tetoCamara: teto });
   const custoMes = usosMes.reduce((s, u) => s + (num(u.custoEstimadoUsd) ?? 0), 0);
+  // Reuniões: transcrição do áudio, robô e geração da ata
+  const usosReunioes = usosMes.filter((u) => ["TRANSCRICAO", "ROBO_REUNIAO", "MEET_IMPORTACAO", "ATA"].includes(u.acao));
+  const custoReunioes = usosReunioes.reduce((s, u) => s + (num(u.custoEstimadoUsd) ?? 0), 0);
   const porUsuario = new Map<string, { nome: string; perfil: PerfilChave; qtd: number }>();
   for (const u of usosMes) {
     const g = porUsuario.get(u.usuario.nome) ?? { nome: u.usuario.nome, perfil: u.usuario.perfil, qtd: 0 };
@@ -65,7 +70,10 @@ export default async function Configuracoes() {
           <div className="cartao">
             <p className="text-sm text-slate-600">Custo estimado da API</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">US$ {custoMes.toFixed(2)}</p>
-            <p className="mt-1 text-xs text-slate-500">Estimativa pelos tokens; a fatura real vem da Anthropic.</p>
+            {usosReunioes.length > 0 && (
+              <p className="mt-1 text-xs text-slate-600">Reuniões e atas: US$ {custoReunioes.toFixed(2)} ({usosReunioes.length} uso{usosReunioes.length > 1 ? "s" : ""})</p>
+            )}
+            <p className="mt-1 text-xs text-slate-500">Estimativa pelos tokens e minutos de áudio; as faturas reais vêm da Anthropic e do serviço de transcrição.</p>
           </div>
           <div className="cartao">
             <p className="text-sm text-slate-600">Quem mais usou</p>
@@ -138,6 +146,8 @@ export default async function Configuracoes() {
       </section>
 
       <ConfigGovbr camara={camara} />
+
+      <ConfigReunioes camara={camara} avisoMeet={typeof meet === "string" ? meet : undefined} />
 
       <section className="space-y-4">
         <div>

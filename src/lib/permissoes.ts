@@ -65,3 +65,15 @@ export function podeConfigurarBase(a: Ator) {
 export function podeGerenciarUsuarios(a: Ator) {
   return a.perfil === "ADMIN";
 }
+
+// ----- Reuniões gravadas e atas -----
+
+/** Gravar, enviar áudio, transcrever e gerar ata: secretaria e administrador. */
+export function podeGerenciarReunioes(a: Ator) {
+  return gerenciaTudo(a);
+}
+
+/** Consultar as atas: também o jurídico. */
+export function podeVerReunioes(a: Ator) {
+  return gerenciaTudo(a) || a.perfil === "JURIDICO";
+}

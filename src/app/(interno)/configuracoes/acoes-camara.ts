@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { podeConfigurarBase } from "@/lib/permissoes";
 import { erroNomeModeloProprio } from "@/lib/modelos";
+import { cifrar } from "@/lib/assinatura/segredo";
 
 async function exigirConfigurador() {
   const sessao = await exigirSessao();
@@ -93,4 +94,61 @@ export async function excluirModeloProprio(id: string) {
   if (usados > 0) return;
   await prisma.modeloDocumento.delete({ where: { id } });
   revalidatePath("/configuracoes");
+}
+
+// ----- Gravação de reuniões e atas -----
+
+function textoOpcional(form: FormData, campo: string, max = 500) {
+  const v = String(form.get(campo) ?? "").trim().slice(0, max);
+  return v || null;
+}
+
+function numeroOpcional(form: FormData, campo: string) {
+  const v = String(form.get(campo) ?? "").trim().replace(",", ".");
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** Segredo digitado: em branco mantém o guardado; a caixa "apagar" remove. */
+function segredo(form: FormData, campo: string, atual: string | null) {
+  if (form.get(`apagar_${campo}`) === "on") return null;
+  const novo = String(form.get(campo) ?? "").trim();
+  return novo ? cifrar(novo) : atual;
+}
+
+function modoIntegracao(v: FormDataEntryValue | null) {
+  return v === "ATIVA" || v === "SIMULACAO" ? v : "DESATIVADA";
+}
+
+export async function salvarReunioes(form: FormData) {
+  const sessao = await exigirConfigurador();
+  const c = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId } });
+  const meetClientId = textoOpcional(form, "meetClientId");
+  const desconectarMeet = form.get("desconectarMeet") === "on" || meetClientId !== c.meetClientId;
+  await prisma.camara.update({
+    where: { id: sessao.camaraId },
+    data: {
+      reuniaoAbaNavegador: form.get("abaNavegador") === "on",
+      transcricaoModo: form.get("transcricaoModo") === "API" ? "API" : "SIMULACAO",
+      transcricaoChave: segredo(form, "transcricaoChave", c.transcricaoChave),
+      transcricaoUrl: textoOpcional(form, "transcricaoUrl"),
+      transcricaoModelo: textoOpcional(form, "transcricaoModelo", 100),
+      transcricaoCustoMinutoUsd: numeroOpcional(form, "transcricaoCusto"),
+      meetModo: modoIntegracao(form.get("meetModo")),
+      meetClientId,
+      meetClientSecret: segredo(form, "meetClientSecret", c.meetClientSecret),
+      // Trocar a credencial ou pedir para desconectar apaga a autorização da conta Google
+      ...(desconectarMeet ? { meetRefreshToken: null, meetContaEmail: null } : {}),
+      roboModo: modoIntegracao(form.get("roboModo")),
+      roboRegiao: textoOpcional(form, "roboRegiao", 40),
+      roboChave: segredo(form, "roboChave", c.roboChave),
+      roboNome: textoOpcional(form, "roboNome", 60),
+      roboCustoHoraUsd: numeroOpcional(form, "roboCusto"),
+      modeloAta: textoOpcional(form, "modeloAta", 20_000),
+      instrucoesAta: textoOpcional(form, "instrucoesAta", 5_000),
+    },
+  });
+  revalidatePath("/configuracoes");
+  revalidatePath("/reunioes");
 }
