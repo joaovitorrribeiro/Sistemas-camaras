@@ -9,6 +9,7 @@ import { TIPOS_PROPOSICAO, type TipoProposicaoChave } from "@/lib/rotulos";
 import { MODELOS_PADRAO } from "@/lib/ia/modelos-padrao";
 import { executarIa } from "@/lib/ia/executar";
 import { mensagemProposicao, separarCorrecao, type AcaoIa } from "@/lib/ia/prompts";
+import { assinaturaDoTextoAtual } from "@/lib/assinatura/servico";
 import { aplicarNumeroNoTexto, erroNumeroManual, proximoNumero } from "@/lib/protocolo";
 
 async function modeloDaCamara(camaraId: string, tipo: TipoProposicaoChave) {
@@ -66,6 +67,11 @@ export async function protocolarProposicao(id: string, numeroManual?: number) {
   if (/\[PREENCHER:/i.test(p.texto)) return { erro: "Ainda há campos [PREENCHER] no texto." };
 
   const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId } });
+  // PDF assinado com o texto salvo: vira o documento oficial da proposição
+  const assinatura = await assinaturaDoTextoAtual(p, camara.govbrModo === "SIMULACAO");
+  if (camara.exigirAssinaturaProtocolo && !assinatura) {
+    return { erro: "Esta Câmara exige o documento assinado para protocolar. Assine a versão salva do texto no bloco Assinatura, abaixo." };
+  }
   const doTipo = { camaraId: sessao.camaraId, tipo: p.tipo, ano: p.ano };
 
   // O índice único (Câmara, tipo, ano, número) impede número repetido mesmo com protocolos simultâneos
@@ -86,7 +92,13 @@ export async function protocolarProposicao(id: string, numeroManual?: number) {
     try {
       await prisma.proposicao.update({
         where: { id },
-        data: { numero, situacao: "PROTOCOLADA", protocoladaEm: new Date(), texto: aplicarNumeroNoTexto(p.texto, numero) },
+        data: {
+          numero,
+          situacao: "PROTOCOLADA",
+          protocoladaEm: new Date(),
+          texto: aplicarNumeroNoTexto(p.texto, numero),
+          assinaturaOficialId: assinatura?.id ?? null,
+        },
       });
       revalidatePath(`/proposicoes/${id}`);
       return { ok: true, numero };

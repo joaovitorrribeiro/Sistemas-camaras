@@ -71,6 +71,17 @@ export async function ConfigGovbr({ camara }: { camara: Camara }) {
           <p className="mt-1 text-xs text-slate-500">Em branco, o sistema usa os endereços padrão do ambiente escolhido. Ajuste só se o ITI informar outros.</p>
         </details>
 
+        <label className="flex items-start gap-2 border-t border-slate-100 pt-4 text-sm">
+          <input type="checkbox" name="exigirAssinatura" defaultChecked={camara.exigirAssinaturaProtocolo} className="mt-1" />
+          <span>
+            <span className="font-medium">Exigir documento assinado para protocolar</span>
+            <span className="block text-slate-600">
+              Ligado, a proposição só é protocolada se a versão salva do texto estiver assinada (pelo botão ou pelo PDF enviado).
+              Desligado, protocola normalmente; se houver assinatura da versão salva, ela vira o documento oficial do mesmo jeito.
+            </span>
+          </span>
+        </label>
+
         <button className="botao-secundario">Salvar assinatura</button>
       </form>
     </section>

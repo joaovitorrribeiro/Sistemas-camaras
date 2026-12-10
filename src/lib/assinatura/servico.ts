@@ -114,3 +114,26 @@ export async function registrarAssinatura(d: {
     });
   });
 }
+
+/**
+ * Assinatura mais recente feita sobre o texto como está salvo agora (mesma ementa e texto).
+ * Assinaturas de simulação só contam enquanto a Câmara estiver no modo simulação.
+ */
+export async function assinaturaDoTextoAtual(p: Proposicao, aceitarSimulacao: boolean) {
+  return prisma.assinaturaProposicao.findFirst({
+    where: { proposicaoId: p.id, hashConteudo: hashConteudo(p), ...(aceitarSimulacao ? {} : { metodo: { not: "SIMULACAO" } }) },
+    orderBy: { criadaEm: "desc" },
+  });
+}
+
+/** Link do PDF assinado para mostrar nas listas: o oficial (do protocolo) ou o mais recente. */
+export function pdfAssinadoDe(p: { assinaturaOficial: { arquivoId: string } | null; assinaturas: { arquivoId: string }[] }) {
+  const arquivoId = p.assinaturaOficial?.arquivoId ?? p.assinaturas[0]?.arquivoId;
+  return arquivoId ? { url: `/arquivos/${arquivoId}`, oficial: !!p.assinaturaOficial } : null;
+}
+
+/** O que buscar junto com a proposição para usar pdfAssinadoDe. */
+export const incluirPdfAssinado = {
+  assinaturaOficial: { select: { arquivoId: true } },
+  assinaturas: { select: { arquivoId: true }, orderBy: { criadaEm: "desc" as const }, take: 1 },
+};

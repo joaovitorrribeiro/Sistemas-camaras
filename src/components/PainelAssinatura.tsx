@@ -10,7 +10,7 @@ const METODOS = { GOVBR: "Gov.br (integrado)", MANUAL: "Gov.br (PDF enviado)", S
 
 interface Props {
   sessao: Sessao;
-  proposicao: { id: string; autorId: string; situacao: string; ementa: string; texto: string; camaraId: string };
+  proposicao: { id: string; autorId: string; situacao: string; ementa: string; texto: string; camaraId: string; assinaturaOficialId: string | null };
   aviso?: { resultado?: string; motivo?: string };
 }
 
@@ -45,7 +45,10 @@ export async function PainelAssinatura({ sessao, proposicao: p, aviso }: Props) 
               <span className="font-medium">{a.signatarioNome ?? a.usuario.nome}</span>
               {mascararCpf(a.signatarioCpf) && <span className="text-slate-500">CPF {mascararCpf(a.signatarioCpf)}</span>}
               <span className="text-slate-500">{formatarDataHora(a.criadaEm)} · {METODOS[a.metodo]}</span>
-              {a.hashConteudo !== hashAtual && (
+              {a.id === p.assinaturaOficialId && (
+                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-900">documento oficial do protocolo</span>
+              )}
+              {a.id !== p.assinaturaOficialId && a.hashConteudo !== hashAtual && (
                 <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">o texto mudou depois desta assinatura</span>
               )}
               <a href={`/arquivos/${a.arquivoId}`} target="_blank" className="ml-auto text-marca hover:underline">Abrir PDF assinado</a>
@@ -70,7 +73,10 @@ export async function PainelAssinatura({ sessao, proposicao: p, aviso }: Props) 
       {camara.govbrModo === "SIMULACAO" && pode && (
         <p className="text-xs text-amber-800">Modo simulação ligado: o botão “Assinar com Gov.br” usa uma tela de teste e gera assinatura sem valor jurídico.</p>
       )}
-      <p className="text-xs text-slate-500">Salve o texto antes de assinar: o PDF sai com a versão salva.</p>
+      <p className="text-xs text-slate-500">
+        Salve o texto antes de assinar: o PDF sai com a versão salva. Ao protocolar, a assinatura da versão salva vira o documento oficial.
+        {camara.exigirAssinaturaProtocolo && p.situacao === "RASCUNHO" && <strong className="text-slate-700"> Nesta Câmara, só é possível protocolar depois de assinar.</strong>}
+      </p>
 
       {pode && (
         <details className="rounded-md border border-slate-200 px-4 py-3">

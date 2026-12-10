@@ -36,6 +36,8 @@ model Camara {
   govbrUrlOauth     String? // vazio = endereço padrão do ambiente
   govbrUrlApi       String?
   govbrRedirectUri  String? // vazio = <endereço do sistema>/assinatura/govbr/retorno
+  // Protocolo só aceita proposição com o texto salvo assinado (desligado por padrão)
+  exigirAssinaturaProtocolo Boolean @default(false)
 
   usuarios     Usuario[]
   vereadores   Vereador[]
@@ -326,8 +328,11 @@ model Proposicao {
   atualizadaEm DateTime          @updatedAt
 
   usosIa UsoIa[]
-  assinaturas AssinaturaProposicao[]
+  assinaturas AssinaturaProposicao[] @relation("assinaturas")
   solicitacoesAssinatura SolicitacaoAssinatura[]
+  // PDF assinado que vale como documento oficial, fixado no protocolo
+  assinaturaOficialId String? @unique
+  assinaturaOficial   AssinaturaProposicao? @relation("oficial", fields: [assinaturaOficialId], references: [id], onDelete: SetNull)
 
   @@unique([camaraId, tipo, ano, numero])
   @@index([camaraId, situacao])
@@ -372,7 +377,8 @@ model AssinaturaProposicao {
   camaraId       String
   camara         Camara           @relation(fields: [camaraId], references: [id])
   proposicaoId   String
-  proposicao     Proposicao       @relation(fields: [proposicaoId], references: [id], onDelete: Cascade)
+  proposicao     Proposicao       @relation("assinaturas", fields: [proposicaoId], references: [id], onDelete: Cascade)
+  oficialDe      Proposicao?      @relation("oficial")
   usuarioId      String
   usuario        Usuario          @relation(fields: [usuarioId], references: [id])
   metodo         MetodoAssinatura

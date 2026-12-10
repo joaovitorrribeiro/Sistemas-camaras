@@ -135,6 +135,7 @@ export async function salvarGovbr(form: FormData) {
       govbrUrlOauth: urlOuNulo(form.get("urlOauth")),
       govbrUrlApi: urlOuNulo(form.get("urlApi")),
       govbrRedirectUri: urlOuNulo(form.get("redirectUri")),
+      exigirAssinaturaProtocolo: form.get("exigirAssinatura") === "on",
     },
   });
   revalidatePath("/configuracoes");

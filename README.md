@@ -30,7 +30,11 @@ Cada proposição tem o bloco **Assinatura**, com duas opções:
 - **Integrada** (botão *Assinar com Gov.br*): o sistema gera o PDF, leva o usuário ao login do Gov.br (OAuth, `scope=sign`), recebe a autorização, pede à API do ITI a assinatura do hash SHA-256 (`assinarPKCS7`) e embute o pacote PKCS#7 no PDF (assinatura PAdES, visível em qualquer leitor de PDF e no validar.iti.gov.br). O PDF assinado fica guardado na proposição.
 - **Manual** (plano B, sempre disponível): *Baixar PDF*, assinar em [assinador.iti.br](https://assinador.iti.br) e enviar o PDF assinado. O sistema confere se o arquivo tem assinatura digital e mostra quem assinou.
 
-A integrada é configurada **por Câmara** em *Base da Câmara > Assinatura com Gov.br*: desativada, **simulação** (tela de teste no lugar do Gov.br, código `12345`, assinatura sem valor jurídico), homologação do ITI ou produção. Cada Câmara precisa se credenciar na API de assinatura do Gov.br (pedido do gestor do órgão, já integrado ao Login Único; o endereço de retorno tem que ser do domínio do órgão) e informar o `client_id` e o segredo recebidos. O segredo fica cifrado no banco. Manual do ITI: https://manual-integracao-assinatura-eletronica.servicos.gov.br/
+A integrada é configurada **por Câmara** em *Base da Câmara > Assinatura com Gov.br*: desativada, **simulação** (tela de teste no lugar do Gov.br, código `12345`, assinatura sem valor jurídico), homologação do ITI ou produção. Cada Câmara precisa se credenciar na API de assinatura do Gov.br (pedido do gestor do órgão, já integrado ao Login Único; o endereço de retorno tem que ser do domínio do órgão) e informar o `client_id` e o segredo recebidos. O segredo fica cifrado no banco.
+
+Ao protocolar, a assinatura da versão salva do texto vira o **documento oficial** da proposição. O selo "✓ Assinado", com link para esse PDF, aparece na lista de proposições e na pauta. Em *Base da Câmara* dá para ligar **Exigir documento assinado para protocolar** (desligado por padrão).
+
+Manual do ITI: https://manual-integracao-assinatura-eletronica.servicos.gov.br/
 
 ## Testando sem instalar nada (GitHub Codespaces)
 
