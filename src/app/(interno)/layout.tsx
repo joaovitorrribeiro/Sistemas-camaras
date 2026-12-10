@@ -20,6 +20,7 @@ export default async function LayoutInterno({ children }: LayoutProps<"/">) {
             <Link href="/proposicoes" className="hover:text-white">Proposições</Link>
             {podeMontarPauta(sessao) && <Link href="/pauta" className="hover:text-white">Pauta</Link>}
             <Link href="/emendas" className="hover:text-white">Emendas</Link>
+            <Link href="/pergunte" className="hover:text-white">Pergunte à IA</Link>
             {podeGerenciarVereadores(sessao) && (
               <Link href="/vereadores" className="hover:text-white">Vereadores</Link>
             )}
