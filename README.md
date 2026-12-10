@@ -7,6 +7,7 @@ Módulos:
 | Módulo | O que faz |
 |---|---|
 | **Proposições + IA** (núcleo) | Editor de indicação, requerimento, moção, projetos de lei, resolução e decreto legislativo. Começa no modelo oficial da Câmara. Botões de IA, protocolo com numeração automática ou manual (configurável por Câmara, com "último número usado" para quem começa no meio do ano). |
+| **Pergunte à IA** | Chat de dúvidas que responde **só sobre administração pública** (processo legislativo, licitações, orçamento, emendas, servidores, LRF, transparência...). Usa o Regimento e a Lei Orgânica da Câmara e cita a base legal. Qualquer outro assunto é recusado com uma mensagem padrão. |
 | **Pauta** | A secretaria escolhe as proposições protocoladas e a IA monta a pauta na ordem do Regimento. |
 | **Base da Câmara** | Documentos de referência (Regimento, Lei Orgânica, leis), modelos por tipo de documento, cotas de uso e painel de consumo/custo. |
 | **Emendas impositivas** (opcional) | Cadastro com os 17 itens do art. 7º da IN TCE-MG 05/2025, verificador "X de 17", plano de trabalho e relatório de gestão por link ou PDF, execução lançada à mão ou importada da planilha da Prefeitura (Excel/CSV), histórico. |
@@ -21,6 +22,7 @@ Tramitação completa (comissões, pareceres, votação) fica para uma fase segu
 - Instruções fixas de escopo legislativo + a base da Câmara vão em toda chamada, com **cache de prompt** (a parte repetida custa ~5% do preço normal).
 - No Sonnet, se um pedido for recusado pelos filtros de segurança, a API tenta de novo num modelo alternativo automaticamente.
 - **Controle de custo:** cota mensal por perfil (vereador 150, assessor 300, secretaria 1000...), teto da Câmara com alerta em 70% e 90%, limite de tamanho do texto enviado. Cada uso fica registrado (quem, quando, ação, tokens, custo estimado) para auditoria.
+- **Pergunte à IA** tem duas barreiras de tema: um filtro rápido (Haiku) classifica a pergunta antes de responder; fora do tema, devolve a mensagem padrão e o modelo principal nem é chamado. Se passar, o Sonnet responde com instruções que também mandam recusar fora do tema (pega conversas que desviam aos poucos). Cada pergunta conta 1 ação da cota; as recusadas ficam registradas como `PERGUNTA_FORA_TEMA`.
 - A IA nunca deve inventar dados: onde falta informação, deixa `[PREENCHER: ...]`, e o protocolo é bloqueado enquanto houver esses marcadores.
 
 ## Testando sem instalar nada (GitHub Codespaces)
