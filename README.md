@@ -1,4 +1,4 @@
-# Câmara Transparente
+# V5 Legis AI
 
 Plataforma de IA para Câmaras Municipais de Minas Gerais. O foco é um **assistente legislativo personalizado por Câmara**: ao criar uma proposição, a pessoa usa botões como *Redigir*, *Corrigir*, *Analisar*, *Gerar ementa* e *Criar pauta*, e a IA trabalha com o Regimento Interno, a Lei Orgânica e os modelos oficiais daquela Câmara.
 
