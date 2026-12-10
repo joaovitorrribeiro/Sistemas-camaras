@@ -53,6 +53,43 @@ model Camara {
   ultimosNumerosEmenda UltimoNumeroEmenda[]
   assinaturas    AssinaturaProposicao[]
   solicitacoesAssinatura SolicitacaoAssinatura[]
+  reunioes       Reuniao[]
+
+  // ----- Gravação de reuniões (ata pela IA) -----
+  // Celular e envio de arquivo estão sempre ligados. Reunião online: cada opção se liga aqui.
+  reuniaoAbaNavegador Boolean @default(true) // gravar a aba do Meet/Zoom/Teams pelo navegador (custo zero)
+  // Transcrição do áudio (a API do Claude não transcreve áudio): serviço compatível com a API da OpenAI
+  transcricaoModo   ModoTranscricao @default(SIMULACAO)
+  transcricaoChave  String? // cifrada
+  transcricaoUrl    String? // vazio = https://api.openai.com/v1
+  transcricaoModelo String? // vazio = whisper-1
+  transcricaoCustoMinutoUsd Decimal? @db.Decimal(8, 4) // vazio = 0,006
+  // Google Meet: busca a transcrição depois da reunião (exige Google Workspace pago)
+  meetModo          ModoIntegracao @default(DESATIVADA)
+  meetClientId      String?
+  meetClientSecret  String? // cifrado
+  meetRefreshToken  String? // cifrado: conta Google conectada
+  meetContaEmail    String?
+  // Robô que entra na reunião (Recall.ai)
+  roboModo          ModoIntegracao @default(DESATIVADA)
+  roboRegiao        String? // vazio = us-east-1
+  roboChave         String? // cifrada
+  roboNome          String? // nome que aparece na reunião
+  roboCustoHoraUsd  Decimal? @db.Decimal(8, 4) // vazio = 0,65
+  // Modelo da ata no padrão da Câmara (vazio = modelo padrão do sistema)
+  modeloAta         String?
+  instrucoesAta     String?
+}
+
+enum ModoTranscricao {
+  SIMULACAO // texto de exemplo, para testar sem chave
+  API // serviço de transcrição configurado (Whisper/OpenAI ou compatível)
+}
+
+enum ModoIntegracao {
+  DESATIVADA
+  SIMULACAO // para conhecer o fluxo sem credenciais
+  ATIVA
 }
 
 enum ModoGovbr {
@@ -134,6 +171,7 @@ model Usuario {
   usosIa      UsoIa[]
   assinaturas AssinaturaProposicao[]
   solicitacoesAssinatura SolicitacaoAssinatura[]
+  reunioes    Reuniao[]
 
   @@index([camaraId])
 }
@@ -428,4 +466,84 @@ model SolicitacaoAssinatura {
   modo         ModoGovbr
   usadaEm      DateTime?
   criadaEm     DateTime   @default(now())
+}
+
+// ================= Reuniões gravadas e atas =================
+
+enum TipoReuniao {
+  ORDINARIA
+  EXTRAORDINARIA
+  SOLENE
+  COMISSAO
+  AUDIENCIA_PUBLICA
+  OUTRA
+}
+
+enum OrigemReuniao {
+  CELULAR // gravada no próprio sistema, presencial
+  UPLOAD // arquivo de áudio/vídeo gravado de outra forma
+  ABA_NAVEGADOR // aba da reunião online gravada pelo navegador
+  GOOGLE_MEET // transcrição buscada na API do Google Meet
+  ROBO // robô participante (Recall.ai)
+}
+
+enum SituacaoReuniao {
+  RECEBENDO // partes do áudio chegando
+  AGUARDANDO_TRANSCRICAO
+  AGUARDANDO_ROBO // robô na reunião; a transcrição chega quando ela acabar
+  TRANSCRITA
+  ATA_GERADA
+}
+
+model Reuniao {
+  id          String          @id @default(cuid())
+  camaraId    String
+  camara      Camara          @relation(fields: [camaraId], references: [id])
+  // Identificador criado no aparelho que gravou: as partes enviadas depois (sem internet na hora) caem na mesma reunião
+  clientId    String?
+  titulo      String
+  tipo        TipoReuniao     @default(ORDINARIA)
+  data        DateTime
+  origem      OrigemReuniao
+  situacao    SituacaoReuniao @default(RECEBENDO)
+  criadaPorId String
+  criadaPor   Usuario         @relation(fields: [criadaPorId], references: [id])
+  duracaoSegundos Int         @default(0)
+  linkReuniao String? // Meet/robô
+  roboId      String?
+  transcricao String?
+  ata         String?
+  // Listas extraídas pela IA junto com a ata
+  presencas       Json? // [{ nome, situacao }]
+  votacoes        Json? // [{ materia, resultado, votos }]
+  encaminhamentos Json? // [{ descricao, responsavel }]
+  pautaProxima    Json? // [string]
+  pendencias      Json? // [{ descricao, responsavel, prazo, concluida }]
+  ataDemonstracao Boolean   @default(false)
+  ataGeradaEm DateTime?
+  erro        String?
+  criadaEm    DateTime        @default(now())
+  atualizadaEm DateTime       @updatedAt
+
+  partes ReuniaoParte[]
+
+  @@unique([camaraId, clientId])
+  @@index([camaraId, data])
+}
+
+// Pedaços do áudio (o gravador fecha uma parte a cada 10 minutos; cada parte é transcrita sozinha)
+model ReuniaoParte {
+  id          String   @id @default(cuid())
+  reuniaoId   String
+  reuniao     Reuniao  @relation(fields: [reuniaoId], references: [id], onDelete: Cascade)
+  ordem       Int
+  nome        String
+  tipoMime    String
+  tamanho     Int
+  duracaoSegundos Int?
+  conteudo    Bytes
+  transcricao String?
+  criadaEm    DateTime @default(now())
+
+  @@unique([reuniaoId, ordem])
 }
