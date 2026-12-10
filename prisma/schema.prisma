@@ -29,6 +29,16 @@ model Camara {
   mostrarExecucaoPublica Boolean @default(true)
   cotasPorPerfil    Json? // { "VEREADOR": 150, "ASSESSOR": 300, ... }
 
+  // Assinatura com Gov.br (API de assinatura avançada do ITI). Cada Câmara se credencia e recebe as próprias chaves.
+  govbrModo         ModoGovbr @default(DESATIVADA)
+  govbrClientId     String?
+  govbrClientSecret String? // guardado cifrado (ver src/lib/assinatura/segredo.ts)
+  govbrUrlOauth     String? // vazio = endereço padrão do ambiente
+  govbrUrlApi       String?
+  govbrRedirectUri  String? // vazio = <endereço do sistema>/assinatura/govbr/retorno
+  // Protocolo só aceita proposição com o texto salvo assinado (desligado por padrão)
+  exigirAssinaturaProtocolo Boolean @default(false)
+
   usuarios     Usuario[]
   vereadores   Vereador[]
   emendas      Emenda[]
@@ -38,6 +48,15 @@ model Camara {
   usosIa       UsoIa[]
   arquivos     Arquivo[]
   ultimosNumeros UltimoNumeroProtocolo[]
+  assinaturas    AssinaturaProposicao[]
+  solicitacoesAssinatura SolicitacaoAssinatura[]
+}
+
+enum ModoGovbr {
+  DESATIVADA
+  SIMULACAO // para testar o fluxo sem credenciais (certificado de teste, sem valor jurídico)
+  HOMOLOGACAO // ambiente de testes do ITI (staging), com credenciais de homologação
+  PRODUCAO
 }
 
 enum ModoNumeracao {
@@ -66,6 +85,8 @@ model Arquivo {
   tamanho    Int
   conteudo   Bytes
   enviadoPor String?
+  // Arquivos de transparência são públicos; PDFs de proposição exigem login na Câmara
+  publico    Boolean  @default(true)
   criadoEm   DateTime @default(now())
 
   @@index([camaraId])
@@ -96,6 +117,8 @@ model Usuario {
   historicos  HistoricoEmenda[]
   proposicoes Proposicao[] @relation("criadaPor")
   usosIa      UsoIa[]
+  assinaturas AssinaturaProposicao[]
+  solicitacoesAssinatura SolicitacaoAssinatura[]
 
   @@index([camaraId])
 }
@@ -305,6 +328,11 @@ model Proposicao {
   atualizadaEm DateTime          @updatedAt
 
   usosIa UsoIa[]
+  assinaturas AssinaturaProposicao[] @relation("assinaturas")
+  solicitacoesAssinatura SolicitacaoAssinatura[]
+  // PDF assinado que vale como documento oficial, fixado no protocolo
+  assinaturaOficialId String? @unique
+  assinaturaOficial   AssinaturaProposicao? @relation("oficial", fields: [assinaturaOficialId], references: [id], onDelete: SetNull)
 
   @@unique([camaraId, tipo, ano, numero])
   @@index([camaraId, situacao])
@@ -333,4 +361,50 @@ model UsoIa {
 
   @@index([camaraId, criadoEm])
   @@index([usuarioId, criadoEm])
+}
+
+// ================= Assinatura de documentos =================
+
+enum MetodoAssinatura {
+  GOVBR // integrada: o sistema pede a assinatura à API do Gov.br
+  MANUAL // o usuário assinou no site do Gov.br e enviou o PDF assinado
+  SIMULACAO
+}
+
+// PDF assinado de uma proposição
+model AssinaturaProposicao {
+  id             String           @id @default(cuid())
+  camaraId       String
+  camara         Camara           @relation(fields: [camaraId], references: [id])
+  proposicaoId   String
+  proposicao     Proposicao       @relation("assinaturas", fields: [proposicaoId], references: [id], onDelete: Cascade)
+  oficialDe      Proposicao?      @relation("oficial")
+  usuarioId      String
+  usuario        Usuario          @relation(fields: [usuarioId], references: [id])
+  metodo         MetodoAssinatura
+  arquivoId      String // o PDF assinado (Arquivo não público)
+  signatarioNome String? // lido do certificado
+  signatarioCpf  String?
+  // Hash da ementa + texto no momento da assinatura, para avisar se o texto mudou depois
+  hashConteudo   String
+  criadaEm       DateTime         @default(now())
+
+  @@index([proposicaoId])
+}
+
+// Pedido de assinatura em andamento: liga a ida ao Gov.br à volta (parâmetro "state" do OAuth)
+model SolicitacaoAssinatura {
+  id           String     @id @default(cuid())
+  camaraId     String
+  camara       Camara     @relation(fields: [camaraId], references: [id])
+  proposicaoId String
+  proposicao   Proposicao @relation(fields: [proposicaoId], references: [id], onDelete: Cascade)
+  usuarioId    String
+  usuario      Usuario    @relation(fields: [usuarioId], references: [id])
+  state        String     @unique
+  nonce        String
+  redirectUri  String
+  modo         ModoGovbr
+  usadaEm      DateTime?
+  criadaEm     DateTime   @default(now())
 }

@@ -23,6 +23,19 @@ Tramitação completa (comissões, pareceres, votação) fica para uma fase segu
 - **Controle de custo:** cota mensal por perfil (vereador 150, assessor 300, secretaria 1000...), teto da Câmara com alerta em 70% e 90%, limite de tamanho do texto enviado. Cada uso fica registrado (quem, quando, ação, tokens, custo estimado) para auditoria.
 - A IA nunca deve inventar dados: onde falta informação, deixa `[PREENCHER: ...]`, e o protocolo é bloqueado enquanto houver esses marcadores.
 
+## Assinatura com Gov.br
+
+Cada proposição tem o bloco **Assinatura**, com duas opções:
+
+- **Integrada** (botão *Assinar com Gov.br*): o sistema gera o PDF, leva o usuário ao login do Gov.br (OAuth, `scope=sign`), recebe a autorização, pede à API do ITI a assinatura do hash SHA-256 (`assinarPKCS7`) e embute o pacote PKCS#7 no PDF (assinatura PAdES, visível em qualquer leitor de PDF e no validar.iti.gov.br). O PDF assinado fica guardado na proposição.
+- **Manual** (plano B, sempre disponível): *Baixar PDF*, assinar em [assinador.iti.br](https://assinador.iti.br) e enviar o PDF assinado. O sistema confere se o arquivo tem assinatura digital e mostra quem assinou.
+
+A integrada é configurada **por Câmara** em *Base da Câmara > Assinatura com Gov.br*: desativada, **simulação** (tela de teste no lugar do Gov.br, código `12345`, assinatura sem valor jurídico), homologação do ITI ou produção. Cada Câmara precisa se credenciar na API de assinatura do Gov.br (pedido do gestor do órgão, já integrado ao Login Único; o endereço de retorno tem que ser do domínio do órgão) e informar o `client_id` e o segredo recebidos. O segredo fica cifrado no banco.
+
+Ao protocolar, a assinatura da versão salva do texto vira o **documento oficial** da proposição. O selo "✓ Assinado", com link para esse PDF, aparece na lista de proposições e na pauta. Em *Base da Câmara* dá para ligar **Exigir documento assinado para protocolar** (desligado por padrão).
+
+Manual do ITI: https://manual-integracao-assinatura-eletronica.servicos.gov.br/
+
 ## Testando sem instalar nada (GitHub Codespaces)
 
 1. No GitHub, abra o repositório e escolha o branch do PR (ou `main`, depois do merge).
@@ -104,4 +117,5 @@ tests/                      testes unitários
 - O Regimento do seed é um trecho fictício: carregar o Regimento real de uma Câmara para os testes.
 - Documentos de referência entram como texto colado ou `.txt`; upload de PDF/Word e busca por trechos (RAG) para bases grandes vêm depois.
 - Extração de emendas de PDF pela IA.
-- Assinatura gov.br / ICP-Brasil e tramitação completa.
+- Assinatura: hoje cada assinatura gera um PDF assinado próprio. Várias assinaturas no mesmo PDF (coautores) e certificado ICP-Brasil (token/A3) vêm depois. Os endereços de produção do ITI são confirmados quando a Câmara recebe as credenciais.
+- Tramitação completa.
