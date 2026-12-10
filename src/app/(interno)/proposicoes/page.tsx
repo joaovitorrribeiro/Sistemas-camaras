@@ -7,7 +7,7 @@ import { SITUACOES_PROPOSICAO, TIPOS_PROPOSICAO, formatarData, identificacaoProp
 export default async function Proposicoes({ searchParams }: PageProps<"/proposicoes">) {
   const sessao = await exigirSessao();
   const { tipo } = await searchParams;
-  const filtroTipo = typeof tipo === "string" && tipo in TIPOS_PROPOSICAO ? { tipo: tipo as TipoProposicaoChave } : {};
+  const filtroTipo = typeof tipo === "string" && (tipo in TIPOS_PROPOSICAO || tipo === "OUTRO") ? { tipo: tipo as TipoProposicaoChave } : {};
 
   const proposicoes = await prisma.proposicao.findMany({
     where: { camaraId: sessao.camaraId, ...filtroProposicoes(sessao), ...filtroTipo },
@@ -28,6 +28,7 @@ export default async function Proposicoes({ searchParams }: PageProps<"/proposic
             <select name="tipo" defaultValue={typeof tipo === "string" ? tipo : ""} className="campo w-auto">
               <option value="">Todos os tipos</option>
               {Object.entries(TIPOS_PROPOSICAO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              <option value="OUTRO">Modelos próprios da Câmara</option>
             </select>
             <button className="botao-secundario">Filtrar</button>
           </form>

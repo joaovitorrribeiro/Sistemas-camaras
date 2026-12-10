@@ -48,7 +48,7 @@ export async function salvarModelo(tipo: TipoProposicaoChave, form: FormData) {
   const instrucoes = String(form.get("instrucoes") ?? "").trim() || null;
   if (!estrutura) return;
   await prisma.modeloDocumento.upsert({
-    where: { camaraId_tipo: { camaraId: sessao.camaraId, tipo } },
+    where: { camaraId_tipo_nome: { camaraId: sessao.camaraId, tipo, nome: "" } },
     create: { camaraId: sessao.camaraId, tipo, estrutura, instrucoes },
     update: { estrutura, instrucoes },
   });

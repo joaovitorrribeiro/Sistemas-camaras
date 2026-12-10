@@ -30,6 +30,7 @@ Tramitação completa (comissões, pareceres, votação) fica para uma fase segu
 3. Espere uns 3 a 5 minutos: o ambiente instala tudo, cria o banco e os dados de exemplo sozinho.
 4. O sistema abre numa nova aba do navegador. Se não abrir, vá na aba **Ports** e clique no endereço da porta 3000.
 5. Entre com `secretaria@valeverde.mg.leg.br` e senha `camara123`.
+   Para cadastrar usuários, entre como administrador (`admin@valeverde.mg.leg.br`, mesma senha) e abra **Usuários**. Cada usuário novo recebe uma senha provisória e cria a própria senha no primeiro acesso.
 
 Para ligar a IA no Codespaces: em github.com > Settings > Codespaces > **Secrets**, crie `ANTHROPIC_API_KEY` com a sua chave e libere para este repositório. Depois recrie o codespace.
 

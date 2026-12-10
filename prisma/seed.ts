@@ -79,6 +79,7 @@ async function main() {
   await prisma.usoIa.deleteMany();
   await prisma.proposicao.deleteMany();
   await prisma.modeloDocumento.deleteMany();
+  await prisma.ultimoNumeroEmenda.deleteMany();
   await prisma.documentoReferencia.deleteMany();
   await prisma.historicoEmenda.deleteMany();
   await prisma.emenda.deleteMany();
@@ -105,6 +106,33 @@ async function main() {
   ];
   for (const u of usuarios) await prisma.usuario.create({ data: { ...u, camaraId: camara.id, senhaHash } });
   const secretaria = await prisma.usuario.findUniqueOrThrow({ where: { email: "secretaria@valeverde.mg.leg.br" } });
+
+  // Exemplo de modelo próprio da Câmara (opção "Outros" em Modelos de documento)
+  await prisma.modeloDocumento.create({
+    data: {
+      camaraId: camara.id,
+      tipo: "OUTRO",
+      nome: "Ofício",
+      estrutura: `OFÍCIO Nº ___/[ANO]
+
+Vale Verde, [DATA].
+
+A Sua Excelência o(a) Senhor(a)
+[NOME E CARGO DO DESTINATÁRIO]
+
+Assunto: [ASSUNTO]
+
+Senhor(a) [CARGO],
+
+[Texto do ofício.]
+
+Atenciosamente,
+
+[NOME DO VEREADOR]
+Vereador(a)`,
+      instrucoes: "Tratamento formal (Vossa Excelência para Prefeito e Secretários). Um assunto por ofício.",
+    },
+  });
 
   // 2026: duas emendas por vereador, em estágios diferentes de execução
   let seq = 0;

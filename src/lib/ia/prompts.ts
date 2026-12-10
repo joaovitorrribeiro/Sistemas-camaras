@@ -1,4 +1,4 @@
-import { TIPOS_DOCUMENTO_REFERENCIA, TIPOS_PROPOSICAO, type TipoDocumentoReferenciaChave, type TipoProposicaoChave } from "../rotulos";
+import { TIPOS_DOCUMENTO_REFERENCIA, nomeDoTipo, type TipoDocumentoReferenciaChave, type TipoProposicaoChave } from "../rotulos";
 
 export type AcaoIa = "REDIGIR" | "CORRIGIR" | "ANALISAR" | "EMENTA" | "PAUTA";
 
@@ -53,8 +53,8 @@ export interface ModeloParaPrompt {
   instrucoes?: string | null;
 }
 
-function blocoModelo(tipo: TipoProposicaoChave, modelo: ModeloParaPrompt) {
-  return `<modelo_oficial tipo="${TIPOS_PROPOSICAO[tipo]}">\n${modelo.estrutura}\n</modelo_oficial>${
+function blocoModelo(tipo: string, modelo: ModeloParaPrompt) {
+  return `<modelo_oficial tipo="${tipo.replace(/"/g, "'")}">\n${modelo.estrutura}\n</modelo_oficial>${
     modelo.instrucoes ? `\n<regras_da_camara>\n${modelo.instrucoes}\n</regras_da_camara>` : ""
   }`;
 }
@@ -65,25 +65,27 @@ export const SEPARADOR_ALTERACOES = "=== ALTERAÇÕES ===";
 export function mensagemProposicao(p: {
   acao: Exclude<AcaoIa, "PAUTA">;
   tipo: TipoProposicaoChave;
+  /** Nome do tipo criado pela Câmara, quando tipo = OUTRO */
+  nomeTipo?: string;
   modelo: ModeloParaPrompt;
   autor: string;
   texto: string;
   ideia?: string;
 }): string {
-  const tipo = TIPOS_PROPOSICAO[p.tipo];
+  const tipo = nomeDoTipo(p.tipo, p.nomeTipo);
   const texto = `<texto_atual>\n${p.texto.trim() || "(vazio)"}\n</texto_atual>`;
   switch (p.acao) {
     case "REDIGIR":
-      return `${blocoModelo(p.tipo, p.modelo)}
+      return `${blocoModelo(tipo, p.modelo)}
 
 Autor: ${p.autor}
 <ideia_do_autor>
 ${p.ideia?.trim() ?? ""}
 </ideia_do_autor>
 
-${p.texto.trim() ? texto + "\n\n" : ""}Redija a ${tipo} completa a partir da ideia do autor, seguindo exatamente a estrutura do modelo oficial e as regras da Câmara. Inclua a justificativa. Responda somente com o texto do documento, sem comentários antes ou depois.`;
+${p.texto.trim() ? texto + "\n\n" : ""}Redija o documento (${tipo}) completo a partir da ideia do autor, seguindo exatamente a estrutura do modelo oficial e as regras da Câmara. Inclua a justificativa. Responda somente com o texto do documento, sem comentários antes ou depois.`;
     case "CORRIGIR":
-      return `${blocoModelo(p.tipo, p.modelo)}
+      return `${blocoModelo(tipo, p.modelo)}
 
 ${texto}
 
@@ -94,12 +96,12 @@ Responda neste formato, sem nada antes:
 2. Uma linha só com: ${SEPARADOR_ALTERACOES}
 3. Uma lista curta, com hífen, das alterações principais. Se não houver nada a corrigir, escreva "- Nenhuma alteração necessária."`;
     case "ANALISAR":
-      return `${blocoModelo(p.tipo, p.modelo)}
+      return `${blocoModelo(tipo, p.modelo)}
 
 Autor: ${p.autor}
 ${texto}
 
-Analise esta ${tipo} antes do protocolo. Organize a resposta nestas seções, em Markdown:
+Analise este documento (${tipo}) antes do protocolo. Organize a resposta nestas seções, em Markdown:
 ## Resumo
 Uma ou duas frases sobre o que o documento pede ou institui.
 ## Pontos de atenção
@@ -112,18 +114,18 @@ Seja objetivo. Indique o grau de certeza quando a conclusão depender de norma q
     case "EMENTA":
       return `${texto}
 
-Escreva a ementa desta ${tipo}: uma frase que diga o objeto, começando por verbo no presente (por exemplo "Dispõe sobre", "Institui", "Indica", "Requer"). Responda só com a ementa, sem aspas.`;
+Escreva a ementa deste documento (${tipo}): uma frase que diga o objeto, começando por verbo no presente (por exemplo "Dispõe sobre", "Institui", "Indica", "Requer"). Responda só com a ementa, sem aspas.`;
   }
 }
 
 export function mensagemPauta(p: {
   sessao: string;
   data: string;
-  proposicoes: { identificacao: string; autor: string; ementa: string; tipo: TipoProposicaoChave }[];
+  proposicoes: { identificacao: string; autor: string; ementa: string; tipo: TipoProposicaoChave; nomeTipo?: string }[];
   observacoes?: string;
 }): string {
   const itens = p.proposicoes
-    .map((x, i) => `${i + 1}. ${x.identificacao} | Autor: ${x.autor} | Tipo: ${TIPOS_PROPOSICAO[x.tipo]} | Ementa: ${x.ementa || "(sem ementa)"}`)
+    .map((x, i) => `${i + 1}. ${x.identificacao} | Autor: ${x.autor} | Tipo: ${nomeDoTipo(x.tipo, x.nomeTipo)} | Ementa: ${x.ementa || "(sem ementa)"}`)
     .join("\n");
   return `Monte a pauta da ${p.sessao}, marcada para ${p.data}.
 

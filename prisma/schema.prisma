@@ -38,6 +38,9 @@ model Camara {
   usosIa       UsoIa[]
   arquivos     Arquivo[]
   ultimosNumeros UltimoNumeroProtocolo[]
+  // Emendas: código EMD-<exercício>-<número> automático ou digitado por quem cadastra
+  numeracaoEmendas ModoNumeracao @default(AUTOMATICA)
+  ultimosNumerosEmenda UltimoNumeroEmenda[]
 }
 
 enum ModoNumeracao {
@@ -54,6 +57,16 @@ model UltimoNumeroProtocolo {
   ultimo   Int
 
   @@id([camaraId, tipo, ano])
+}
+
+// "Último número de emenda já usado" por exercício, para a numeração automática continuar a sequência
+model UltimoNumeroEmenda {
+  camaraId  String
+  camara    Camara @relation(fields: [camaraId], references: [id])
+  exercicio Int
+  ultimo    Int
+
+  @@id([camaraId, exercicio])
 }
 
 // Arquivos enviados (PDF do plano de trabalho, relatório de gestão...). Públicos por serem de transparência.
@@ -91,6 +104,8 @@ model Usuario {
   vereadorId String?
   vereador   Vereador? @relation(fields: [vereadorId], references: [id])
   ativo      Boolean  @default(true)
+  // Senha provisória dada pelo administrador: o usuário troca no primeiro acesso
+  trocarSenha Boolean @default(false)
   criadoEm   DateTime @default(now())
 
   historicos  HistoricoEmenda[]
@@ -264,6 +279,7 @@ enum TipoProposicao {
   PROJETO_LEI
   PROJETO_RESOLUCAO
   PROJETO_DECRETO_LEGISLATIVO
+  OUTRO // tipo criado pela própria Câmara (ofício, parecer, memorando...): o nome fica em ModeloDocumento.nome
 }
 
 // Modelo oficial de cada tipo de documento, no padrão da Câmara
@@ -272,11 +288,14 @@ model ModeloDocumento {
   camaraId   String
   camara     Camara         @relation(fields: [camaraId], references: [id])
   tipo       TipoProposicao
+  // Nome do tipo criado pela Câmara (só quando tipo = OUTRO); vazio nos tipos do sistema
+  nome       String         @default("")
   estrutura  String // texto-modelo com marcadores
   instrucoes String? // regras de redação próprias da Câmara
+  ativo      Boolean        @default(true)
   atualizadoEm DateTime     @updatedAt
 
-  @@unique([camaraId, tipo])
+  @@unique([camaraId, tipo, nome])
 }
 
 enum SituacaoProposicao {
@@ -291,6 +310,8 @@ model Proposicao {
   camaraId    String
   camara      Camara             @relation(fields: [camaraId], references: [id])
   tipo        TipoProposicao
+  // Nome do tipo criado pela Câmara (tipo = OUTRO); cada um tem numeração própria
+  nomeTipo    String             @default("")
   ano         Int
   numero      Int? // recebe número ao protocolar
   situacao    SituacaoProposicao @default(RASCUNHO)
@@ -306,7 +327,7 @@ model Proposicao {
 
   usosIa UsoIa[]
 
-  @@unique([camaraId, tipo, ano, numero])
+  @@unique([camaraId, tipo, nomeTipo, ano, numero])
   @@index([camaraId, situacao])
 }
 

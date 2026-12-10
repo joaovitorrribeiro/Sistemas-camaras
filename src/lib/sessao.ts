@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
 import type { PerfilChave } from "./rotulos";
+import { prisma } from "./db";
 
 const NOME_COOKIE = "sessao";
 const DURACAO_SEGUNDOS = 60 * 60 * 8; // um expediente
@@ -14,6 +15,8 @@ export interface Sessao {
   perfil: PerfilChave;
   vereadorId: string | null;
   nome: string;
+  /** Senha provisória: precisa trocar antes de usar o sistema */
+  trocarSenha?: boolean;
 }
 
 function chave() {
@@ -44,16 +47,26 @@ export async function encerrarSessao() {
   (await cookies()).delete(NOME_COOKIE);
 }
 
-/** Lê a sessão do cookie (uma vez por requisição). */
+/**
+ * Lê a sessão do cookie (uma vez por requisição) e confere o usuário no banco:
+ * quem foi desativado sai na hora, e mudança de perfil ou de gabinete vale no próximo clique.
+ */
 export const lerSessao = cache(async (): Promise<Sessao | null> => {
   const token = (await cookies()).get(NOME_COOKIE)?.value;
   if (!token) return null;
+  let dados: Sessao;
   try {
     const { payload } = await jwtVerify(token, chave(), { algorithms: ["HS256"] });
-    return payload as unknown as Sessao;
+    dados = payload as unknown as Sessao;
   } catch {
     return null;
   }
+  const u = await prisma.usuario.findUnique({
+    where: { id: dados.usuarioId },
+    select: { camaraId: true, perfil: true, vereadorId: true, nome: true, ativo: true, trocarSenha: true },
+  });
+  if (!u || !u.ativo || u.camaraId !== dados.camaraId) return null;
+  return { usuarioId: dados.usuarioId, camaraId: u.camaraId, perfil: u.perfil, vereadorId: u.vereadorId, nome: u.nome, trocarSenha: u.trocarSenha };
 });
 
 /** Exige login; redireciona para /login se não houver sessão. */

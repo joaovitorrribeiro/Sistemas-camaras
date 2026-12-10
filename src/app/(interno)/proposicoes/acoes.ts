@@ -5,33 +5,40 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { gerenciaTudo, podeCriarProposicao, podeEditarProposicao } from "@/lib/permissoes";
-import { TIPOS_PROPOSICAO, type TipoProposicaoChave } from "@/lib/rotulos";
+import { lerValorDoTipo, type TipoProposicaoChave } from "@/lib/rotulos";
 import { MODELOS_PADRAO } from "@/lib/ia/modelos-padrao";
 import { executarIa } from "@/lib/ia/executar";
 import { mensagemProposicao, separarCorrecao, type AcaoIa } from "@/lib/ia/prompts";
 import { aplicarNumeroNoTexto, erroNumeroManual, proximoNumero } from "@/lib/protocolo";
 
-async function modeloDaCamara(camaraId: string, tipo: TipoProposicaoChave) {
-  const proprio = await prisma.modeloDocumento.findUnique({ where: { camaraId_tipo: { camaraId, tipo } } });
-  return proprio ?? MODELOS_PADRAO[tipo];
+async function modeloDaCamara(camaraId: string, tipo: TipoProposicaoChave, nomeTipo: string) {
+  const proprio = await prisma.modeloDocumento.findUnique({
+    where: { camaraId_tipo_nome: { camaraId, tipo, nome: tipo === "OUTRO" ? nomeTipo : "" } },
+  });
+  if (proprio) return proprio;
+  // Tipo próprio da Câmara sem modelo (excluído do cadastro): começa em branco
+  return tipo === "OUTRO" ? { estrutura: "", instrucoes: null, ativo: false } : { ...MODELOS_PADRAO[tipo], ativo: true };
 }
 
 export async function criarProposicao(form: FormData) {
   const sessao = await exigirSessao();
   if (!podeCriarProposicao(sessao)) redirect("/proposicoes");
-  const tipo = String(form.get("tipo")) as TipoProposicaoChave;
+  const escolhido = lerValorDoTipo(String(form.get("tipo") ?? ""));
   const autorId = String(form.get("autorId") ?? "");
-  if (!(tipo in TIPOS_PROPOSICAO)) redirect("/proposicoes/nova");
+  if (!escolhido) redirect("/proposicoes/nova");
+  const { tipo, nomeTipo } = escolhido;
   if (!gerenciaTudo(sessao) && autorId !== sessao.vereadorId) redirect("/proposicoes/nova");
   const autor = await prisma.vereador.findFirst({ where: { id: autorId, camaraId: sessao.camaraId } });
   if (!autor) redirect("/proposicoes/nova");
 
-  const modelo = await modeloDaCamara(sessao.camaraId, tipo);
+  const modelo = await modeloDaCamara(sessao.camaraId, tipo, nomeTipo);
+  if (!modelo.ativo) redirect("/proposicoes/nova");
   const ano = new Date().getFullYear();
   const p = await prisma.proposicao.create({
     data: {
       camaraId: sessao.camaraId,
       tipo,
+      nomeTipo,
       ano,
       autorId,
       criadaPorId: sessao.usuarioId,
@@ -66,7 +73,7 @@ export async function protocolarProposicao(id: string, numeroManual?: number) {
   if (/\[PREENCHER:/i.test(p.texto)) return { erro: "Ainda há campos [PREENCHER] no texto." };
 
   const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId } });
-  const doTipo = { camaraId: sessao.camaraId, tipo: p.tipo, ano: p.ano };
+  const doTipo = { camaraId: sessao.camaraId, tipo: p.tipo, nomeTipo: p.nomeTipo, ano: p.ano };
 
   // O índice único (Câmara, tipo, ano, número) impede número repetido mesmo com protocolos simultâneos
   for (let tentativa = 0; tentativa < 3; tentativa++) {
@@ -79,7 +86,10 @@ export async function protocolarProposicao(id: string, numeroManual?: number) {
     } else {
       const [maior, informado] = await Promise.all([
         prisma.proposicao.aggregate({ where: doTipo, _max: { numero: true } }),
-        prisma.ultimoNumeroProtocolo.findUnique({ where: { camaraId_tipo_ano: doTipo } }),
+        // "Último número usado" informado nas configurações vale para os tipos do sistema
+        p.tipo === "OUTRO"
+          ? null
+          : prisma.ultimoNumeroProtocolo.findUnique({ where: { camaraId_tipo_ano: { camaraId: sessao.camaraId, tipo: p.tipo, ano: p.ano } } }),
       ]);
       numero = proximoNumero(maior._max.numero, informado?.ultimo);
     }
@@ -119,10 +129,11 @@ export async function acaoIaProposicao(
   if (gabineteAlheio) return { ok: false, erro: "Sem acesso a esta proposição." };
   if (acao === "REDIGIR" && !dados.ideia?.trim()) return { ok: false, erro: "Descreva a ideia em poucas linhas." };
 
-  const modelo = await modeloDaCamara(sessao.camaraId, p.tipo);
+  const modelo = await modeloDaCamara(sessao.camaraId, p.tipo, p.nomeTipo);
   const mensagem = mensagemProposicao({
     acao,
     tipo: p.tipo,
+    nomeTipo: p.nomeTipo,
     modelo,
     autor: p.autor.nome,
     texto: dados.texto,

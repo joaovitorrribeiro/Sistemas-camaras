@@ -19,6 +19,7 @@ export default async function NovaEmenda() {
     },
     orderBy: { nome: "asc" },
   });
+  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { numeracaoEmendas: true } });
 
   return (
     <div className="space-y-6">
@@ -36,6 +37,7 @@ export default async function NovaEmenda() {
           valores={valoresVazios(new Date().getFullYear() + 1, vereadores.length === 1 ? vereadores[0].id : "")}
           vereadores={vereadores}
           textoBotao="Cadastrar emenda"
+          numeroManual={camara.numeracaoEmendas === "MANUAL"}
         />
       </div>
     </div>

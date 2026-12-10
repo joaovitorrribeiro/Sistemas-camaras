@@ -8,7 +8,7 @@ import { identificacaoProposicao } from "@/lib/rotulos";
 import { executarIa } from "@/lib/ia/executar";
 import { mensagemPauta } from "@/lib/ia/prompts";
 
-const ORDEM_TIPOS = ["INDICACAO", "REQUERIMENTO", "MOCAO", "PROJETO_LEI", "PROJETO_RESOLUCAO", "PROJETO_DECRETO_LEGISLATIVO"];
+const ORDEM_TIPOS = ["INDICACAO", "REQUERIMENTO", "MOCAO", "PROJETO_LEI", "PROJETO_RESOLUCAO", "PROJETO_DECRETO_LEGISLATIVO", "OUTRO"];
 
 async function carregar(ids: string[]) {
   const sessao = await exigirSessao();
@@ -31,7 +31,7 @@ export async function gerarPauta(dados: { ids: string[]; sessao: string; data: s
     sessao: dados.sessao,
     data: dataFormatada,
     observacoes: dados.observacoes,
-    proposicoes: proposicoes.map((p) => ({ identificacao: identificacaoProposicao(p), autor: p.autor.nome, ementa: p.ementa, tipo: p.tipo })),
+    proposicoes: proposicoes.map((p) => ({ identificacao: identificacaoProposicao(p), autor: p.autor.nome, ementa: p.ementa, tipo: p.tipo, nomeTipo: p.nomeTipo })),
   });
   const r = await executarIa({ sessao, acao: "PAUTA", mensagem, entradaUsuario: mensagem });
   return r.ok ? { ok: true, texto: r.texto } : { ok: false, erro: r.erro };
