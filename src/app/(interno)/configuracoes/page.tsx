@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { podeConfigurarBase } from "@/lib/permissoes";
 import { PERFIS, TIPOS_DOCUMENTO_REFERENCIA, TIPOS_PROPOSICAO, type PerfilChave, type TipoProposicaoChave } from "@/lib/rotulos";
+import { ConfigGovbr } from "@/components/ConfigGovbr";
 import { MODELOS_PADRAO } from "@/lib/ia/modelos-padrao";
 import { cotaDoPerfil, inicioDoMes, TETO_PADRAO_CAMARA, avaliarCota } from "@/lib/ia/cotas";
 import { num } from "@/lib/emendas";
@@ -133,6 +134,8 @@ export default async function Configuracoes() {
           <button className="botao-secundario">Salvar protocolo</button>
         </form>
       </section>
+
+      <ConfigGovbr camara={camara} />
 
       <section className="space-y-4">
         <div>
