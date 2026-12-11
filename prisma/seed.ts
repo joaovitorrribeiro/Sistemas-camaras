@@ -73,20 +73,13 @@ Art. 160. A sessão ordinária compõe-se de: I - Expediente, destinado à leitu
 Art. 161. A pauta da Ordem do Dia será publicada com antecedência mínima de 48 (quarenta e oito) horas.`;
 
 async function main() {
-  // Recomeça do zero (apenas dados de exemplo)
-  await prisma.arquivo.deleteMany();
-  await prisma.ultimoNumeroProtocolo.deleteMany();
-  await prisma.usoIa.deleteMany();
-  await prisma.proposicao.deleteMany();
-  await prisma.modeloDocumento.deleteMany();
-  await prisma.ultimoNumeroEmenda.deleteMany();
-  await prisma.documentoReferencia.deleteMany();
-  await prisma.historicoEmenda.deleteMany();
-  await prisma.emenda.deleteMany();
-  await prisma.usuario.deleteMany();
-  await prisma.vereador.deleteMany();
-  await prisma.rclEmendas.deleteMany();
-  await prisma.camara.deleteMany();
+  // Recomeça do zero (apenas dados de exemplo): esvazia todas as tabelas de uma vez, com as dependências
+  // (reuniões, pautas, assinaturas...), para o seed rodar de novo sobre um banco que já tem dados.
+  const tabelas = await prisma.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> '_prisma_migrations'`;
+  if (tabelas.length) {
+    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tabelas.map((t) => `"${t.tablename}"`).join(", ")} CASCADE`);
+  }
 
   const camara = await prisma.camara.create({
     data: { nome: "Câmara Municipal de Vale Verde", municipio: "Vale Verde", slug: "vale-verde", cnpj: cnpjFicticio(1), cnpjMunicipio: cnpjFicticio(2) },
