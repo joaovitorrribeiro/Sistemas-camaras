@@ -7,14 +7,42 @@ export function num(v: DecimalLike): number | null {
   return typeof v === "number" ? v : v.toNumber();
 }
 
+/** Padrões da Câmara usados quando a emenda não informa (inciso XII: o próprio Município). */
+export interface PadroesCamara {
+  municipio: string;
+  uf?: string;
+  cnpjMunicipio: string | null;
+}
+
+/** Município recebedor da emenda: o informado ou, se vazio, o da Câmara. */
+export function municipioRecebedor(
+  e: { municipioRecebedor?: string | null; municipioRecebedorCnpj?: string | null },
+  padroes?: PadroesCamara,
+) {
+  return {
+    nome: e.municipioRecebedor || (padroes ? `${padroes.municipio}${padroes.uf ? "/" + padroes.uf : ""}` : null),
+    cnpj: e.municipioRecebedorCnpj || padroes?.cnpjMunicipio || null,
+  };
+}
+
 /** Prepara uma emenda do banco (com vereador) para o verificador de conformidade. */
-export function paraConformidade(e: {
-  vereador: { nome: string };
-  partidoNaEpoca: string;
-  valor: DecimalLike;
-  [campo: string]: unknown;
-}): DadosConformidade {
-  return { ...(e as DadosConformidade), vereadorNome: e.vereador.nome, valor: num(e.valor) };
+export function paraConformidade(
+  e: {
+    vereador: { nome: string };
+    partidoNaEpoca: string;
+    valor: DecimalLike;
+    [campo: string]: unknown;
+  },
+  padroes?: PadroesCamara,
+): DadosConformidade {
+  const mun = municipioRecebedor(e as { municipioRecebedor?: string | null; municipioRecebedorCnpj?: string | null }, padroes);
+  return {
+    ...(e as DadosConformidade),
+    vereadorNome: e.vereador.nome,
+    valor: num(e.valor),
+    municipioRecebedor: mun.nome,
+    municipioRecebedorCnpj: mun.cnpj,
+  };
 }
 
 /** Próximo código da emenda no exercício: EMD-2026-0001. */

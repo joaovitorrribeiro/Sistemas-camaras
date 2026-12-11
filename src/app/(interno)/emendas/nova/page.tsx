@@ -5,7 +5,7 @@ import { exigirSessao } from "@/lib/sessao";
 import { gerenciaTudo, podeCriarEmenda } from "@/lib/permissoes";
 import { FormularioEmenda } from "@/components/FormularioEmenda";
 import { criarEmenda } from "../acoes";
-import { valoresVazios } from "../valores";
+import { opcoesDoFormulario, valoresVazios } from "../valores";
 
 export default async function NovaEmenda() {
   const sessao = await exigirSessao();
@@ -19,7 +19,7 @@ export default async function NovaEmenda() {
     },
     orderBy: { nome: "asc" },
   });
-  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { numeracaoEmendas: true } });
+  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { numeracaoEmendas: true, emendaCamposPntp: true, declaracaoNaoVinculo: true, municipio: true, uf: true, cnpjMunicipio: true } });
 
   return (
     <div className="space-y-6">
@@ -38,6 +38,7 @@ export default async function NovaEmenda() {
           vereadores={vereadores}
           textoBotao="Cadastrar emenda"
           numeroManual={camara.numeracaoEmendas === "MANUAL"}
+          opcoes={opcoesDoFormulario(camara)}
         />
       </div>
     </div>

@@ -7,10 +7,12 @@ import { ConfigGovbr } from "@/components/ConfigGovbr";
 import { MODELOS_PADRAO } from "@/lib/ia/modelos-padrao";
 import { cotaDoPerfil, inicioDoMes, TETO_PADRAO_CAMARA, avaliarCota } from "@/lib/ia/cotas";
 import { num } from "@/lib/emendas";
-import { adicionarDocumento, alternarDocumento, excluirDocumento, salvarLimites, salvarModelo, salvarOpcoesEmendas, salvarProtocolo } from "./acoes";
+import { adicionarDocumento, alternarDocumento, excluirDocumento, salvarLimites, salvarModelo, salvarProtocolo } from "./acoes";
 import { ConfigNumeracaoEmendas } from "@/components/ConfigNumeracaoEmendas";
 import { ModelosProprios } from "@/components/ModelosProprios";
 import { ConfigReunioes } from "@/components/reunioes/ConfigReunioes";
+import { ConfigEmendasPortal } from "@/components/emendas/ConfigEmendasPortal";
+import { dadosConfigEmendas } from "@/components/emendas/dados-config";
 
 export default async function Configuracoes({ searchParams }: PageProps<"/configuracoes">) {
   const { meet } = await searchParams;
@@ -149,21 +151,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
 
       <ConfigReunioes camara={camara} avisoMeet={typeof meet === "string" ? meet : undefined} />
 
-      <section className="space-y-4">
-        <div>
-          <h2 className="text-lg font-semibold">Painel público de emendas</h2>
-        </div>
-        <form action={salvarOpcoesEmendas} className="cartao space-y-3">
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="mostrarExecucao" defaultChecked={camara.mostrarExecucaoPublica} className="mt-1" />
-            <span>
-              <span className="font-medium">Mostrar a execução (empenhado, liquidado e pago)</span>
-              <span className="block text-slate-600">Esses valores vêm da Prefeitura, pela planilha importada em Emendas. Desmarque para o painel mostrar só os dados de origem da emenda.</span>
-            </span>
-          </label>
-          <button className="botao-secundario">Salvar</button>
-        </form>
-      </section>
+      <ConfigEmendasPortal dados={await dadosConfigEmendas(camara)} />
 
       <ConfigNumeracaoEmendas camaraId={sessao.camaraId} modo={camara.numeracaoEmendas} />
 

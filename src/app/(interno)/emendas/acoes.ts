@@ -28,6 +28,21 @@ async function lerFormularioEmenda(form: FormData, sessao: Sessao) {
   return { obj };
 }
 
+/** Declaração de não vínculo (ADPF 854): marca quem declarou e quando; desmarcar apaga. */
+async function declaracaoVinculo(
+  form: FormData,
+  sessao: Sessao,
+  atual?: { declaracaoNaoVinculoEm: Date | null },
+): Promise<{ declaracaoNaoVinculoEm?: Date | null; declaracaoNaoVinculoPor?: string | null }> {
+  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { declaracaoNaoVinculo: true } });
+  if (!camara.declaracaoNaoVinculo) return {};
+  const marcada = form.get("declaracaoNaoVinculo") === "on";
+  if (marcada && atual?.declaracaoNaoVinculoEm) return {};
+  if (!marcada) return atual?.declaracaoNaoVinculoEm ? { declaracaoNaoVinculoEm: null, declaracaoNaoVinculoPor: null } : {};
+  const usuario = await prisma.usuario.findUnique({ where: { id: sessao.usuarioId }, select: { nome: true } });
+  return { declaracaoNaoVinculoEm: new Date(), declaracaoNaoVinculoPor: usuario?.nome ?? null };
+}
+
 export interface EstadoFormulario {
   erro?: string;
   erros?: Record<string, string>;
@@ -74,6 +89,7 @@ export async function criarEmenda(_: EstadoFormulario, form: FormData): Promise<
   const vereador = await prisma.vereador.findFirst({ where: { id: dados.vereadorId, camaraId: sessao.camaraId } });
   if (!vereador) return { erro: "Vereador não encontrado nesta Câmara." };
 
+  const declaracao = await declaracaoVinculo(form, sessao);
   const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { numeracaoEmendas: true } });
   const manual = camara.numeracaoEmendas === "MANUAL";
   const doExercicio = { camaraId: sessao.camaraId, exercicio: dados.exercicio };
@@ -96,6 +112,7 @@ export async function criarEmenda(_: EstadoFormulario, form: FormData): Promise<
       const emenda = await prisma.emenda.create({
         data: {
           ...dados,
+          ...declaracao,
           camaraId: sessao.camaraId,
           codigo: montarCodigo(dados.exercicio, numero),
           partidoNaEpoca: vereador.partido,
@@ -140,6 +157,7 @@ export async function atualizarEmenda(
 
   const novo = {
     ...dados,
+    ...(await declaracaoVinculo(form, sessao, atual)),
     partidoNaEpoca: dados.vereadorId === atual.vereadorId ? atual.partidoNaEpoca : vereador.partido,
   };
   const mudou = diferencas(atual, novo);
@@ -192,6 +210,9 @@ export async function lancarExecucao(
   if (!podeMudarSituacao(sessao)) return { erro: "Só a secretaria lança dados de execução." };
   const atual = await prisma.emenda.findFirst({ where: { id: emendaId, camaraId: sessao.camaraId } });
   if (!atual) return { erro: "Emenda não encontrada." };
+
+  const empenhos = await prisma.empenhoEmenda.count({ where: { emendaId } });
+  if (empenhos > 0) return { erro: "Esta emenda tem execução por empenho. Atualize pela planilha da Prefeitura (Importar execução)." };
 
   const r = esquemaExecucao.safeParse(formParaObjeto(form));
   if (!r.success) return { erro: "Confira os campos.", erros: errosDoZod(r.error.issues) };

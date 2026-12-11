@@ -7,6 +7,8 @@ import { num, paraConformidade } from "@/lib/emendas";
 import { AREAS, SITUACOES, formatarReais } from "@/lib/rotulos";
 import { podeCriarEmenda, gerenciaTudo, podeMudarSituacao } from "@/lib/permissoes";
 import { SeloConformidade } from "@/components/SeloConformidade";
+import { avaliarTeto, prazoRelatorioPendente } from "@/lib/alertas-emendas";
+import { formatarData } from "@/lib/rotulos";
 
 export default async function Painel({ searchParams }: PageProps<"/emendas">) {
   const sessao = await exigirSessao();
@@ -30,10 +32,31 @@ export default async function Painel({ searchParams }: PageProps<"/emendas">) {
     orderBy: { codigo: "asc" },
   });
 
+  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId } });
   const linhas = emendas.map((e) => ({
     e,
-    resumo: resumirConformidade(verificarConformidade(paraConformidade(e))),
+    resumo: resumirConformidade(verificarConformidade(paraConformidade(e, camara))),
   }));
+
+  // Teto da RCL e mínimo da saúde: conta todas as emendas da Câmara no exercício, não só as do gabinete
+  let teto: ReturnType<typeof avaliarTeto> | null = null;
+  let rclInformada = false;
+  if (camara.alertaTetoEmendas) {
+    const [rcl, todas] = await Promise.all([
+      prisma.rclEmendas.findUnique({ where: { camaraId_exercicio: { camaraId: sessao.camaraId, exercicio } } }),
+      prisma.emenda.findMany({ where: { camaraId: sessao.camaraId, exercicio }, select: { valor: true, area: true, funcaoGoverno: true, situacao: true } }),
+    ]);
+    rclInformada = !!rcl;
+    teto = avaliarTeto(
+      todas.map((t) => ({ ...t, valor: num(t.valor) ?? 0 })),
+      { rcl: num(rcl?.rcl), percentualTeto: num(camara.percentualTetoEmendas) ?? 1.55, percentualSaude: camara.percentualSaudeEmendas },
+    );
+  }
+  const prazos = camara.alertaRelatorioGestao
+    ? emendas
+        .map((e) => ({ e, p: prazoRelatorioPendente(e) }))
+        .filter((x): x is { e: (typeof emendas)[number]; p: NonNullable<ReturnType<typeof prazoRelatorioPendente>> } => !!x.p)
+    : [];
   const total = emendas.reduce((s, e) => s + (num(e.valor) ?? 0), 0);
   const conformes = linhas.filter((l) => l.resumo.pendentes.length === 0).length;
 
@@ -58,13 +81,51 @@ export default async function Painel({ searchParams }: PageProps<"/emendas">) {
             </form>
           )}
           {podeMudarSituacao(sessao) && (
-            <Link href="/emendas/importar" className="botao-secundario">Importar execução</Link>
+            <>
+              <Link href="/emendas/historico" className="botao-secundario">Anos anteriores</Link>
+              <Link href="/emendas/importar" className="botao-secundario">Importar execução</Link>
+            </>
           )}
           {podeCriarEmenda(sessao) && (
             <Link href="/emendas/nova" className="botao">Nova emenda</Link>
           )}
         </div>
       </div>
+
+      {teto && (teto.passou || teto.saudeAbaixo || (!rclInformada && gerenciaTudo(sessao))) && (
+        <div className="cartao space-y-1 border-amber-300 bg-amber-50 text-sm text-amber-900">
+          {teto.passou && teto.teto != null && (
+            <p>
+              ⚠️ As emendas de {exercicio} somam {formatarReais(teto.total)}, acima do teto de {formatarReais(teto.teto)}
+              {" "}({num(camara.percentualTetoEmendas)?.toLocaleString("pt-BR")}% da RCL). Usado: {teto.percentualUsado?.toLocaleString("pt-BR")}%.
+            </p>
+          )}
+          {teto.saudeAbaixo && (
+            <p>
+              ⚠️ Saúde tem {teto.percentualSaude.toLocaleString("pt-BR")}% do valor das emendas de {exercicio}; o mínimo configurado é {camara.percentualSaudeEmendas}%.
+            </p>
+          )}
+          {!rclInformada && gerenciaTudo(sessao) && (
+            <p>
+              Informe a Receita Corrente Líquida de {exercicio - 1} em <Link href="/configuracoes#emendas" className="underline">Base da Câmara</Link> para o sistema avisar quando o teto for passado.
+            </p>
+          )}
+        </div>
+      )}
+
+      {prazos.length > 0 && (
+        <div className="cartao space-y-1 text-sm">
+          <p className="font-medium">Relatório de gestão (até 30/06 do ano seguinte ao recurso)</p>
+          <ul className="space-y-0.5">
+            {prazos.map(({ e, p }) => (
+              <li key={e.id} className={p.vencido ? "text-red-700" : "text-amber-800"}>
+                <Link href={`/emendas/${e.id}`} className="font-mono text-xs underline">{e.codigo}</Link>{" "}
+                {p.vencido ? `venceu em ${formatarData(p.prazo)}` : `vence em ${formatarData(p.prazo)} (${p.dias} dias)`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="cartao overflow-x-auto p-0">
         <table className="w-full text-left text-sm">

@@ -4,13 +4,14 @@ import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { verificarConformidade, resumirConformidade } from "@/lib/conformidade";
 import { num, paraConformidade } from "@/lib/emendas";
-import { SITUACOES, formatarDataHora, formatarReais } from "@/lib/rotulos";
+import { SITUACOES, formatarData, formatarDataHora, formatarReais } from "@/lib/rotulos";
+import { formatarDocumento } from "@/lib/cnpj";
 import { gerenciaTudo, podeEditarEmenda, podeMudarSituacao } from "@/lib/permissoes";
 import { FormularioEmenda } from "@/components/FormularioEmenda";
 import { FormularioExecucao } from "@/components/FormularioExecucao";
 import { SeloConformidade } from "@/components/SeloConformidade";
 import { atualizarEmenda, lancarExecucao, mudarSituacao } from "../acoes";
-import { valoresDoFormulario } from "../valores";
+import { opcoesDoFormulario, valoresDoFormulario } from "../valores";
 
 const ACOES_HISTORICO: Record<string, string> = {
   CRIACAO: "Cadastrou a emenda",
@@ -28,15 +29,17 @@ export default async function DetalheEmenda({ params }: PageProps<"/emendas/[id]
     include: {
       vereador: true,
       historicos: { include: { usuario: { select: { nome: true } } }, orderBy: { criadoEm: "desc" } },
+      empenhos: { orderBy: [{ data: "asc" }, { numero: "asc" }] },
     },
   });
   if (!emenda) notFound();
+  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId } });
 
   // Gabinete só vê as próprias emendas
   const vePorGabinete = sessao.perfil === "VEREADOR" || sessao.perfil === "ASSESSOR";
   if (vePorGabinete && emenda.vereadorId !== sessao.vereadorId) notFound();
 
-  const itens = verificarConformidade(paraConformidade(emenda));
+  const itens = verificarConformidade(paraConformidade(emenda, camara));
   const resumo = resumirConformidade(itens);
   const podeEditar = podeEditarEmenda(sessao, emenda);
 
@@ -78,6 +81,7 @@ export default async function DetalheEmenda({ params }: PageProps<"/emendas/[id]
             vereadores={vereadores}
             somenteLeitura={!podeEditar}
             textoBotao="Salvar alterações"
+            opcoes={opcoesDoFormulario(camara)}
           />
         </div>
 
@@ -127,6 +131,25 @@ export default async function DetalheEmenda({ params }: PageProps<"/emendas/[id]
                 <p className="text-xs text-slate-500">
                   Atualizado em {formatarDataHora(emenda.execucaoAtualizadaEm)} · {emenda.execucaoFonte}
                 </p>
+              )}
+              {emenda.empenhos.length > 0 && camara.execucaoPorEmpenho && (
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-600">
+                    Os totais vêm dos {emenda.empenhos.length} empenhos importados da planilha da Prefeitura.
+                  </p>
+                  <ul className="divide-y divide-slate-100 text-xs">
+                    {emenda.empenhos.map((em) => (
+                      <li key={em.id} className="py-1.5">
+                        <span className="font-mono">{em.numero}</span>
+                        {em.data && <span className="text-slate-500"> · {formatarData(em.data)}</span>}
+                        <span className="block">{em.credorNome}{em.credorDocumento ? ` (${formatarDocumento(em.credorDocumento)})` : ""}</span>
+                        <span className="block text-slate-500">
+                          Emp. {formatarReais(num(em.valorEmpenhado))} · Pago {formatarReais(num(em.valorPago))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               <FormularioExecucao
                 acao={lancarExecucao.bind(null, emenda.id)}
