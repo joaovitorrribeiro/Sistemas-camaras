@@ -40,8 +40,8 @@ export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, 
 
   const protocolar = () =>
     iniciarSalvar(async () => {
-      const s = await salvarProposicao(id, { ementa, texto });
-      if (s.erro) return setAviso({ tipo: "erro", msg: s.erro });
+      // Protocola só a versão salva: o que foi revisado (e assinado) é o que recebe número
+      if (alterado) return setAviso({ tipo: "erro", msg: "Salve as alterações antes de protocolar." });
       if (numeracaoManual && !numeroManual.trim()) return setAviso({ tipo: "erro", msg: "Informe o número do protocolo." });
       const r = await protocolarProposicao(id, numeracaoManual ? Number(numeroManual) : undefined);
       if (r.erro) return setAviso({ tipo: "erro", msg: r.erro });
@@ -123,12 +123,18 @@ export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, 
                     className="campo w-24"
                   />
                 )}
-                <button type="button" onClick={protocolar} disabled={salvando} className="botao-secundario">
+                <button
+                  type="button"
+                  onClick={protocolar}
+                  disabled={salvando || alterado}
+                  title={alterado ? "Salve as alterações antes de protocolar" : undefined}
+                  className="botao-secundario"
+                >
                   Protocolar
                 </button>
               </div>
             )}
-            {alterado && <span className="text-sm text-amber-700">Alterações não salvas</span>}
+            {alterado && <span className="text-sm text-amber-700">Alterações não salvas{podeProtocolar && ": salve para poder protocolar"}</span>}
             {aviso && <span className={`text-sm ${aviso.tipo === "erro" ? "text-red-700" : "text-emerald-700"}`}>{aviso.msg}</span>}
           </div>
         )}

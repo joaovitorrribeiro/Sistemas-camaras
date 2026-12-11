@@ -123,7 +123,10 @@ export interface Pendencia {
   descricao: string;
   responsavel: string;
   prazo: string;
+  /** Finalizada: quem marcou e quando (ISO) */
   concluida?: boolean;
+  concluidaEm?: string;
+  concluidaPor?: string;
 }
 export interface ResultadoAta {
   ata: string;

@@ -3,10 +3,14 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { podeGerenciarReunioes, podeVerReunioes } from "@/lib/permissoes";
+import { SeloSituacao, COR_SITUACAO_REUNIAO } from "@/components/SeloSituacao";
+import { ItemPendencia } from "@/components/reunioes/ItemPendencia";
 import { ORIGENS_REUNIAO, SITUACOES_REUNIAO, TIPOS_REUNIAO, formatarDuracao, type Pendencia } from "@/lib/reunioes/comum";
 
-export default async function Reunioes() {
+export default async function Reunioes({ searchParams }: PageProps<"/reunioes">) {
   const sessao = await exigirSessao();
+  const { aba: abaBruta } = await searchParams;
+  const aba = abaBruta === "abertas" || abaBruta === "finalizadas" ? abaBruta : "reunioes";
   if (!podeVerReunioes(sessao)) redirect("/proposicoes");
   const gestor = podeGerenciarReunioes(sessao);
   const reunioes = await prisma.reuniao.findMany({
@@ -15,9 +19,18 @@ export default async function Reunioes() {
     take: 200,
     select: { id: true, titulo: true, tipo: true, data: true, origem: true, situacao: true, duracaoSegundos: true, pendencias: true, erro: true },
   });
-  const abertas = reunioes.flatMap((r) =>
-    ((Array.isArray(r.pendencias) ? r.pendencias : []) as unknown as Pendencia[]).filter((p) => !p.concluida).map((p) => ({ ...p, reuniao: r })),
+  const todas = reunioes.flatMap((r) =>
+    ((Array.isArray(r.pendencias) ? r.pendencias : []) as unknown as Pendencia[]).map((p, indice) => ({ p, indice, reuniao: r })),
   );
+  const abertas = todas.filter((x) => !x.p.concluida);
+  // Finalizadas: as mais recentes primeiro
+  const finalizadas = todas.filter((x) => x.p.concluida).sort((a, b) => (b.p.concluidaEm ?? "").localeCompare(a.p.concluidaEm ?? ""));
+  const abas = [
+    { chave: "reunioes", rotulo: `Reuniões (${reunioes.length})` },
+    { chave: "abertas", rotulo: `Pendências em aberto (${abertas.length})` },
+    { chave: "finalizadas", rotulo: `Pendências finalizadas (${finalizadas.length})` },
+  ];
+  const listaPendencias = aba === "abertas" ? abertas : finalizadas;
 
   return (
     <div className="space-y-6">
@@ -34,22 +47,45 @@ export default async function Reunioes() {
         )}
       </div>
 
-      {abertas.length > 0 && (
-        <div className="cartao space-y-2">
-          <h2 className="font-semibold">Pendências em aberto ({abertas.length})</h2>
-          <ul className="space-y-1 text-sm">
-            {abertas.slice(0, 10).map((p, i) => (
-              <li key={i}>
-                • {p.descricao}
-                {p.responsavel && <span className="text-slate-600"> · {p.responsavel}</span>}
-                {p.prazo && <span className="text-slate-600"> · {p.prazo}</span>}
-                <Link href={`/reunioes/${p.reuniao.id}#pendencias`} className="ml-2 text-xs text-marca hover:underline">{p.reuniao.titulo}</Link>
-              </li>
+      <nav className="flex flex-wrap gap-1 border-b border-slate-200">
+        {abas.map((x) => (
+          <Link
+            key={x.chave}
+            href={x.chave === "reunioes" ? "/reunioes" : `/reunioes?aba=${x.chave}`}
+            className={`-mb-px rounded-t-md border px-4 py-2 text-sm font-medium transition-colors ${
+              aba === x.chave ? "border-slate-200 border-b-white bg-white text-marca" : "border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            }`}
+          >
+            {x.rotulo}
+          </Link>
+        ))}
+      </nav>
+
+      {aba !== "reunioes" && (
+        <div className="cartao">
+          <ul className="divide-y divide-slate-100 text-sm">
+            {listaPendencias.map(({ p, indice, reuniao }) => (
+              <ItemPendencia
+                key={`${reuniao.id}-${indice}`}
+                p={p}
+                indice={indice}
+                reuniaoId={reuniao.id}
+                podeAlterar={gestor}
+                extra={
+                  <Link href={`/reunioes/${reuniao.id}#pendencias`} className="block text-xs text-marca hover:underline">
+                    {reuniao.titulo} · {reuniao.data.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                  </Link>
+                }
+              />
             ))}
+            {listaPendencias.length === 0 && (
+              <li className="py-6 text-center text-slate-500">{aba === "abertas" ? "Nenhuma pendência em aberto." : "Nenhuma pendência finalizada ainda."}</li>
+            )}
           </ul>
         </div>
       )}
 
+      {aba === "reunioes" && (
       <div className="cartao overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
@@ -72,7 +108,7 @@ export default async function Reunioes() {
                 <td className="px-4 py-3">{ORIGENS_REUNIAO[r.origem]}</td>
                 <td className="px-4 py-3 tabular-nums">{r.duracaoSegundos ? formatarDuracao(r.duracaoSegundos) : "—"}</td>
                 <td className="px-4 py-3">
-                  {SITUACOES_REUNIAO[r.situacao]}
+                  <SeloSituacao texto={SITUACOES_REUNIAO[r.situacao]} cor={COR_SITUACAO_REUNIAO[r.situacao]} />
                   {r.erro && <span className="block text-xs text-amber-700">⚠️ {r.erro.slice(0, 80)}</span>}
                 </td>
               </tr>
@@ -83,6 +119,7 @@ export default async function Reunioes() {
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SeloSituacao, COR_SITUACAO_REUNIAO } from "@/components/SeloSituacao";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
@@ -15,7 +16,8 @@ import {
   type Presenca,
   type Votacao,
 } from "@/lib/reunioes/comum";
-import { alternarPendencia, excluirReuniao, salvarAta, salvarDados } from "../acoes";
+import { excluirReuniao, salvarAta, salvarDados } from "../acoes";
+import { ItemPendencia } from "@/components/reunioes/ItemPendencia";
 
 function listaJson<T>(v: unknown): T[] {
   return (Array.isArray(v) ? v : []) as T[];
@@ -55,7 +57,7 @@ export default async function Reuniao({ params }: PageProps<"/reunioes/[id]">) {
             {r.duracaoSegundos > 0 && ` · ${formatarDuracao(r.duracaoSegundos)}`} · por {r.criadaPor.nome}
           </p>
         </div>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">{SITUACOES_REUNIAO[r.situacao]}</span>
+        <SeloSituacao texto={SITUACOES_REUNIAO[r.situacao]} cor={COR_SITUACAO_REUNIAO[r.situacao]} grande />
       </div>
 
       {r.transcricao?.startsWith("[Transcrição de exemplo") && (
@@ -143,29 +145,25 @@ export default async function Reuniao({ params }: PageProps<"/reunioes/[id]">) {
                 {encaminhamentos.length === 0 && <li className="text-slate-500">Nenhum encaminhamento.</li>}
               </ul>
             </div>
-            <div className="cartao" id="pendencias">
-              <h3 className="mb-2 font-semibold">Pendências</h3>
-              <ul className="space-y-1 text-sm">
-                {pendencias.map((p, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    {gestor ? (
-                      <form action={alternarPendencia.bind(null, r.id, i)}>
-                        <button title={p.concluida ? "Reabrir" : "Marcar como feita"} className="mt-0.5 h-4 w-4 rounded border border-slate-400 text-xs leading-3 hover:border-marca">
-                          {p.concluida ? "✓" : ""}
-                        </button>
-                      </form>
-                    ) : (
-                      <span>{p.concluida ? "✓" : "•"}</span>
-                    )}
-                    <span className={p.concluida ? "text-slate-400 line-through" : ""}>
-                      {p.descricao}
-                      {p.responsavel && <span className="text-slate-600"> · {p.responsavel}</span>}
-                      {p.prazo && <span className="text-slate-600"> · {p.prazo}</span>}
-                    </span>
-                  </li>
-                ))}
-                {pendencias.length === 0 && <li className="text-slate-500">Nenhuma pendência.</li>}
-              </ul>
+            <div className="cartao lg:col-span-2" id="pendencias">
+              <h3 className="mb-1 font-semibold">Pendências</h3>
+              {pendencias.length === 0 && <p className="text-sm text-slate-500">Nenhuma pendência.</p>}
+              {pendencias.some((p) => !p.concluida) && (
+                <>
+                  <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">Em aberto</p>
+                  <ul className="divide-y divide-slate-100 text-sm">
+                    {pendencias.map((p, i) => (p.concluida ? null : <ItemPendencia key={i} p={p} indice={i} reuniaoId={r.id} podeAlterar={gestor} />))}
+                  </ul>
+                </>
+              )}
+              {pendencias.some((p) => p.concluida) && (
+                <>
+                  <p className="mt-3 text-xs font-medium uppercase tracking-wide text-slate-500">Finalizadas</p>
+                  <ul className="divide-y divide-slate-100 text-sm">
+                    {pendencias.map((p, i) => (p.concluida ? <ItemPendencia key={i} p={p} indice={i} reuniaoId={r.id} podeAlterar={gestor} /> : null))}
+                  </ul>
+                </>
+              )}
             </div>
           </div>
         </section>

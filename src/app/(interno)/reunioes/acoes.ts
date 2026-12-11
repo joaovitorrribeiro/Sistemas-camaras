@@ -77,7 +77,10 @@ export async function alternarPendencia(id: string, indice: number) {
   const r = await daCamara(id, sessao.camaraId);
   const lista = (Array.isArray(r.pendencias) ? r.pendencias : []) as unknown as Pendencia[];
   if (!lista[indice]) return;
-  lista[indice] = { ...lista[indice], concluida: !lista[indice].concluida };
+  const finalizar = !lista[indice].concluida;
+  lista[indice] = finalizar
+    ? { ...lista[indice], concluida: true, concluidaEm: new Date().toISOString(), concluidaPor: sessao.nome }
+    : { ...lista[indice], concluida: false, concluidaEm: undefined, concluidaPor: undefined };
   await prisma.reuniao.update({ where: { id }, data: { pendencias: lista as unknown as object[] } });
   revalidatePath(`/reunioes/${id}`);
   revalidatePath("/reunioes");

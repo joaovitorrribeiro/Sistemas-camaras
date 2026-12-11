@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SeloSituacao, COR_SITUACAO_PROPOSICAO } from "@/components/SeloSituacao";
 import { SeloAssinado } from "@/components/SeloAssinado";
 import { incluirPdfAssinado, pdfAssinadoDe } from "@/lib/assinatura/servico";
 import { prisma } from "@/lib/db";
@@ -58,7 +59,7 @@ export default async function Proposicoes({ searchParams }: PageProps<"/proposic
                 <td className="px-4 py-3">{p.autor.nome}</td>
                 <td className="max-w-md truncate px-4 py-3" title={p.ementa}>{p.ementa || <span className="text-slate-400">sem ementa</span>}</td>
                 <td className="px-4 py-3">
-                  <span className="flex flex-wrap items-center gap-2">{SITUACOES_PROPOSICAO[p.situacao]} <SeloAssinado pdf={pdfAssinadoDe(p)} /></span>
+                  <span className="flex flex-wrap items-center gap-2"><SeloSituacao texto={SITUACOES_PROPOSICAO[p.situacao]} cor={COR_SITUACAO_PROPOSICAO[p.situacao]} /> <SeloAssinado pdf={pdfAssinadoDe(p)} /></span>
                 </td>
                 <td className="px-4 py-3">{formatarData(p.atualizadaEm)}</td>
               </tr>

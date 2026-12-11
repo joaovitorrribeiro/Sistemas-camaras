@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SeloSituacao, COR_SITUACAO_PROPOSICAO } from "@/components/SeloSituacao";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
@@ -31,7 +32,7 @@ export default async function PaginaProposicao({ params, searchParams }: PagePro
         <Link href="/proposicoes" className="text-sm text-marca hover:underline">← Proposições</Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold">{identificacaoProposicao(p)}</h1>
-          <span className="rounded bg-slate-100 px-2 py-0.5 text-sm">{SITUACOES_PROPOSICAO[p.situacao]}</span>
+          <SeloSituacao texto={SITUACOES_PROPOSICAO[p.situacao]} cor={COR_SITUACAO_PROPOSICAO[p.situacao]} grande />
         </div>
         <p className="text-sm text-slate-600">Autor: {p.autor.nome} ({p.autor.partido})</p>
       </div>
