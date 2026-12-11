@@ -7,7 +7,7 @@ import { exigirSessao } from "@/lib/sessao";
 import { esquemaEmenda, esquemaExecucao, formParaObjeto } from "@/lib/validacao-emenda";
 import { maiorSequencial, montarCodigo, num, sequencialDoCodigo } from "@/lib/emendas";
 import { erroNumeroManual, proximoNumero } from "@/lib/protocolo";
-import { podeCriarEmenda, podeEditarEmenda, podeMudarSituacao, gerenciaTudo } from "@/lib/permissoes";
+import { podeCriarEmenda, podeEditarEmenda, podeMudarSituacao, gerenciaEmendas } from "@/lib/permissoes";
 import { SITUACOES, type SituacaoChave } from "@/lib/rotulos";
 import type { Prisma } from "@/generated/prisma/client";
 import { guardarPdf } from "@/lib/arquivos";
@@ -83,7 +83,7 @@ export async function criarEmenda(_: EstadoFormulario, form: FormData): Promise<
   const dados = r.data;
 
   // Gabinete só cadastra para o próprio vereador
-  if (!gerenciaTudo(sessao) && dados.vereadorId !== sessao.vereadorId) {
+  if (!gerenciaEmendas(sessao) && dados.vereadorId !== sessao.vereadorId) {
     return { erro: "Você só pode cadastrar emendas do seu gabinete." };
   }
   const vereador = await prisma.vereador.findFirst({ where: { id: dados.vereadorId, camaraId: sessao.camaraId } });
@@ -149,7 +149,7 @@ export async function atualizarEmenda(
   const r = esquemaEmenda.safeParse(lido.obj);
   if (!r.success) return { erro: "Confira os campos destacados.", erros: errosDoZod(r.error.issues) };
   const dados = r.data;
-  if (!gerenciaTudo(sessao) && dados.vereadorId !== sessao.vereadorId) {
+  if (!gerenciaEmendas(sessao) && dados.vereadorId !== sessao.vereadorId) {
     return { erro: "Você só pode manter emendas do seu gabinete." };
   }
   const vereador = await prisma.vereador.findFirst({ where: { id: dados.vereadorId, camaraId: sessao.camaraId } });

@@ -42,6 +42,8 @@ model Camara {
   declaracaoNaoVinculo   Boolean @default(true) // pedir declaração de não vínculo com o beneficiário
   rclEmendas             RclEmendas[]
   cotasPorPerfil    Json? // { "VEREADOR": 150, "ASSESSOR": 300, ... }
+  // Acessos por perfil escolhidos pelo administrador (null = padrões do sistema)
+  acessosPerfis     Json? // { "VEREADOR": { "PAUTA_VER": true, ... }, ... }
 
   // Assinatura com Gov.br (API de assinatura avançada do ITI). Cada Câmara se credencia e recebe as próprias chaves.
   govbrModo         ModoGovbr @default(DESATIVADA)

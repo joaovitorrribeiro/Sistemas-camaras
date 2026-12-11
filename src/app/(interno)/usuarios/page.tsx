@@ -4,13 +4,15 @@ import { exigirSessao } from "@/lib/sessao";
 import { podeGerenciarUsuarios } from "@/lib/permissoes";
 import { PERFIS, formatarData } from "@/lib/rotulos";
 import { BotaoRedefinirSenha, FormularioUsuario } from "@/components/FormularioUsuario";
-import { alternarAtivoUsuario, atualizarUsuario, criarUsuario, redefinirSenha } from "./acoes";
+import { TabelaAcessos } from "@/components/TabelaAcessos";
+import { PERFIS_CONFIGURAVEIS, acessosDoPerfil } from "@/lib/acessos";
+import { alternarAtivoUsuario, atualizarUsuario, criarUsuario, redefinirSenha, salvarAcessosPerfis } from "./acoes";
 
 export default async function Usuarios() {
   const sessao = await exigirSessao();
   if (!podeGerenciarUsuarios(sessao)) redirect("/proposicoes");
 
-  const [usuarios, vereadores] = await Promise.all([
+  const [usuarios, vereadores, camara] = await Promise.all([
     prisma.usuario.findMany({
       where: { camaraId: sessao.camaraId },
       include: { vereador: { select: { nome: true } } },
@@ -21,7 +23,11 @@ export default async function Usuarios() {
       select: { id: true, nome: true, partido: true, ativo: true },
       orderBy: { nome: "asc" },
     }),
+    prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { acessosPerfis: true } }),
   ]);
+  const atuais = Object.fromEntries(PERFIS_CONFIGURAVEIS.map((p) => [p, acessosDoPerfil(p, camara.acessosPerfis)])) as Parameters<
+    typeof TabelaAcessos
+  >[0]["atuais"];
 
   return (
     <div className="space-y-6">
@@ -36,6 +42,21 @@ export default async function Usuarios() {
         <h2 className="font-semibold">Novo usuário</h2>
         <FormularioUsuario acao={criarUsuario} vereadores={vereadores} textoBotao="Criar usuário" />
       </section>
+
+      <details className="cartao" id="acessos">
+        <summary className="cursor-pointer">
+          <span className="font-semibold">Acessos por perfil</span>
+          <span className="ml-2 text-sm text-slate-600">o que cada grupo de usuários pode fazer nesta Câmara</span>
+          {camara.acessosPerfis ? (
+            <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Personalizado</span>
+          ) : (
+            <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs">Padrão</span>
+          )}
+        </summary>
+        <div className="mt-4">
+          <TabelaAcessos acao={salvarAcessosPerfis} atuais={atuais} personalizado={!!camara.acessosPerfis} />
+        </div>
+      </details>
 
       <section className="space-y-3">
         <h2 className="font-semibold">Usuários cadastrados ({usuarios.length})</h2>

@@ -15,9 +15,11 @@ interface Props {
   podeProtocolar: boolean;
   usoInicial: { usadas: number; cota: number };
   numeracaoManual?: boolean;
+  /** Perfil com os botões de IA liberados em Acessos por perfil */
+  podeUsarIa?: boolean;
 }
 
-export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, podeProtocolar, usoInicial, numeracaoManual }: Props) {
+export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, podeProtocolar, usoInicial, numeracaoManual, podeUsarIa = true }: Props) {
   const router = useRouter();
   const [ementa, setEmenta] = useState(ementaInicial);
   const [texto, setTexto] = useState(textoInicial);
@@ -141,7 +143,8 @@ export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, 
       </div>
 
       <aside className="space-y-4">
-        <div className="cartao space-y-3">
+        {podeUsarIa && (
+          <div className="cartao space-y-3">
           <div className="flex items-baseline justify-between">
             <h2 className="font-semibold">Assistente</h2>
             <span className="text-xs text-slate-500">{uso.usadas} de {uso.cota} ações no mês</span>
@@ -166,7 +169,8 @@ export function EditorProposicao({ id, ementaInicial, textoInicial, podeEditar, 
             {botaoIa("EMENTA")}
           </div>
           <p className="text-xs text-slate-500">A IA usa o Regimento, a Lei Orgânica e os modelos cadastrados pela Câmara. Revise sempre antes de protocolar.</p>
-        </div>
+          </div>
+        )}
 
         {resultado && (
           <div className="cartao space-y-3">

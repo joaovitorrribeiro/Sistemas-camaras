@@ -5,7 +5,7 @@ import { exigirSessao } from "@/lib/sessao";
 import { verificarConformidade, resumirConformidade } from "@/lib/conformidade";
 import { num, paraConformidade } from "@/lib/emendas";
 import { AREAS, SITUACOES, formatarReais } from "@/lib/rotulos";
-import { podeCriarEmenda, gerenciaTudo, podeMudarSituacao } from "@/lib/permissoes";
+import { podeCriarEmenda, gerenciaEmendas, podeMudarSituacao, veTodasEmendas } from "@/lib/permissoes";
 import { SeloConformidade } from "@/components/SeloConformidade";
 import { avaliarTeto, prazoRelatorioPendente } from "@/lib/alertas-emendas";
 import { formatarData } from "@/lib/rotulos";
@@ -24,7 +24,7 @@ export default async function Painel({ searchParams }: PageProps<"/emendas">) {
 
   // Gabinete vê só as próprias emendas; secretaria, admin e jurídico veem todas
   const filtroGabinete =
-    gerenciaTudo(sessao) || sessao.perfil === "JURIDICO" ? {} : { vereadorId: sessao.vereadorId ?? "-" };
+    veTodasEmendas(sessao) ? {} : { vereadorId: sessao.vereadorId ?? "-" };
 
   const emendas = await prisma.emenda.findMany({
     where: { camaraId: sessao.camaraId, exercicio, ...filtroGabinete },
@@ -92,7 +92,7 @@ export default async function Painel({ searchParams }: PageProps<"/emendas">) {
         </div>
       </div>
 
-      {teto && (teto.passou || teto.saudeAbaixo || (!rclInformada && gerenciaTudo(sessao))) && (
+      {teto && (teto.passou || teto.saudeAbaixo || (!rclInformada && gerenciaEmendas(sessao))) && (
         <div className="cartao space-y-1 border-amber-300 bg-amber-50 text-sm text-amber-900">
           {teto.passou && teto.teto != null && (
             <p>
@@ -105,7 +105,7 @@ export default async function Painel({ searchParams }: PageProps<"/emendas">) {
               ⚠️ Saúde tem {teto.percentualSaude.toLocaleString("pt-BR")}% do valor das emendas de {exercicio}; o mínimo configurado é {camara.percentualSaudeEmendas}%.
             </p>
           )}
-          {!rclInformada && gerenciaTudo(sessao) && (
+          {!rclInformada && gerenciaEmendas(sessao) && (
             <p>
               Informe a Receita Corrente Líquida de {exercicio - 1} em <Link href="/configuracoes#emendas" className="underline">Base da Câmara</Link> para o sistema avisar quando o teto for passado.
             </p>

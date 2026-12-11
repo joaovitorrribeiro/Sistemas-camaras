@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { exigirSessao } from "@/lib/sessao";
+import { podePerguntarIa } from "@/lib/permissoes";
 import { situacaoCota } from "@/lib/ia/executar";
 import { PERGUNTAS_EXEMPLO, TEMAS_ACEITOS } from "@/lib/ia/pergunte";
 import { prisma } from "@/lib/db";
@@ -6,6 +8,7 @@ import { ChatPergunte } from "@/components/ChatPergunte";
 
 export default async function Pergunte() {
   const sessao = await exigirSessao();
+  if (!podePerguntarIa(sessao)) redirect("/proposicoes");
   const [cota, normas] = await Promise.all([
     situacaoCota(sessao),
     prisma.documentoReferencia.count({ where: { camaraId: sessao.camaraId, ativo: true } }),

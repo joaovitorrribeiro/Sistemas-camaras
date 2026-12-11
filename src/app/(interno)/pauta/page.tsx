@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
-import { podeMontarPauta } from "@/lib/permissoes";
+import { podeMontarPauta, podeVerPauta } from "@/lib/permissoes";
 import { identificacaoProposicao } from "@/lib/rotulos";
 import { MontadorPauta } from "@/components/MontadorPauta";
 import Link from "next/link";
@@ -10,14 +10,15 @@ import { incluirPdfAssinado, pdfAssinadoDe } from "@/lib/assinatura/servico";
 
 export default async function Pauta() {
   const sessao = await exigirSessao();
-  if (!podeMontarPauta(sessao)) redirect("/proposicoes");
+  if (!podeVerPauta(sessao)) redirect("/proposicoes");
+  const montar = podeMontarPauta(sessao);
   const guardadas = await prisma.pauta.findMany({
     where: { camaraId: sessao.camaraId },
     orderBy: { data: "desc" },
     take: 30,
     include: { reuniao: { select: { id: true, titulo: true } }, _count: { select: { itens: true } }, itens: { select: { resultado: true } } },
   });
-  const protocoladas = await prisma.proposicao.findMany({
+  const protocoladas = !montar ? [] : await prisma.proposicao.findMany({
     where: { camaraId: sessao.camaraId, situacao: "PROTOCOLADA" },
     include: { autor: true, ...incluirPdfAssinado },
     orderBy: [{ tipo: "asc" }, { numero: "asc" }],
@@ -26,10 +27,10 @@ export default async function Pauta() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Criar pauta</h1>
-        <p className="text-sm text-slate-600">Escolha as proposições protocoladas e a IA monta a pauta na ordem do Regimento.</p>
+        <h1 className="text-2xl font-semibold">{montar ? "Criar pauta" : "Pautas"}</h1>
+        <p className="text-sm text-slate-600">{montar ? "Escolha as proposições protocoladas e a IA monta a pauta na ordem do Regimento." : "Pautas das sessões e o resultado de cada proposição."}</p>
       </div>
-      <MontadorPauta
+      {montar && <MontadorPauta
         proposicoes={protocoladas.map((p) => ({
           id: p.id,
           identificacao: identificacaoProposicao(p),
@@ -37,7 +38,7 @@ export default async function Pauta() {
           ementa: p.ementa,
           pdfAssinado: pdfAssinadoDe(p),
         }))}
-      />
+      />}
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Pautas guardadas</h2>

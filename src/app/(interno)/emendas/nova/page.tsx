@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
-import { gerenciaTudo, podeCriarEmenda } from "@/lib/permissoes";
+import { gerenciaEmendas, podeCriarEmenda } from "@/lib/permissoes";
 import { FormularioEmenda } from "@/components/FormularioEmenda";
 import { criarEmenda } from "../acoes";
 import { opcoesDoFormulario, valoresVazios } from "../valores";
@@ -15,7 +15,7 @@ export default async function NovaEmenda() {
     where: {
       camaraId: sessao.camaraId,
       ativo: true,
-      ...(gerenciaTudo(sessao) ? {} : { id: sessao.vereadorId ?? "-" }),
+      ...(gerenciaEmendas(sessao) ? {} : { id: sessao.vereadorId ?? "-" }),
     },
     orderBy: { nome: "asc" },
   });

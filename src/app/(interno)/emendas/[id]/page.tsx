@@ -6,7 +6,7 @@ import { verificarConformidade, resumirConformidade } from "@/lib/conformidade";
 import { num, paraConformidade } from "@/lib/emendas";
 import { SITUACOES, formatarData, formatarDataHora, formatarReais } from "@/lib/rotulos";
 import { formatarDocumento } from "@/lib/cnpj";
-import { gerenciaTudo, podeEditarEmenda, podeMudarSituacao } from "@/lib/permissoes";
+import { gerenciaEmendas, podeEditarEmenda, podeMudarSituacao, veTodasEmendas } from "@/lib/permissoes";
 import { FormularioEmenda } from "@/components/FormularioEmenda";
 import { FormularioExecucao } from "@/components/FormularioExecucao";
 import { SeloConformidade } from "@/components/SeloConformidade";
@@ -36,8 +36,7 @@ export default async function DetalheEmenda({ params }: PageProps<"/emendas/[id]
   const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId } });
 
   // Gabinete só vê as próprias emendas
-  const vePorGabinete = sessao.perfil === "VEREADOR" || sessao.perfil === "ASSESSOR";
-  if (vePorGabinete && emenda.vereadorId !== sessao.vereadorId) notFound();
+  if (!veTodasEmendas(sessao) && emenda.vereadorId !== sessao.vereadorId) notFound();
 
   const itens = verificarConformidade(paraConformidade(emenda, camara));
   const resumo = resumirConformidade(itens);
@@ -47,7 +46,7 @@ export default async function DetalheEmenda({ params }: PageProps<"/emendas/[id]
     where: {
       camaraId: sessao.camaraId,
       OR: [{ ativo: true }, { id: emenda.vereadorId }],
-      ...(gerenciaTudo(sessao) ? {} : { id: emenda.vereadorId }),
+      ...(gerenciaEmendas(sessao) ? {} : { id: emenda.vereadorId }),
     },
     orderBy: { nome: "asc" },
   });

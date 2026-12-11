@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
-import { ehGabinete, gerenciaTudo } from "@/lib/permissoes";
+import { gerenciaProposicoes, veTodasProposicoes } from "@/lib/permissoes";
 import { SITUACOES_PROPOSICAO, nomeDoTipo, type TipoProposicaoChave } from "@/lib/rotulos";
 import type { Sessao } from "@/lib/sessao";
 import type { Camara, MetodoAssinatura, Proposicao, Vereador } from "@/generated/prisma/client";
@@ -14,14 +14,14 @@ import type { Signatario } from "./cms";
 type ProposicaoComAutor = Proposicao & { autor: Vereador };
 
 /** Quem assina: o gabinete autor (vereador/assessor) e a secretaria/administração. */
-export function podeAssinar(s: Pick<Sessao, "perfil" | "vereadorId">, p: { autorId: string; situacao: string }) {
+export function podeAssinar(s: Pick<Sessao, "perfil" | "vereadorId" | "acessos">, p: { autorId: string; situacao: string }) {
   if (p.situacao === "ARQUIVADA") return false;
-  return gerenciaTudo(s) || (ehGabinete(s) && s.vereadorId === p.autorId);
+  return gerenciaProposicoes(s) || (!!s.vereadorId && s.vereadorId === p.autorId);
 }
 
 /** Gabinete vê só as proposições do seu vereador. */
-export function podeVer(s: Pick<Sessao, "perfil" | "vereadorId">, p: { autorId: string }) {
-  return !ehGabinete(s) || s.vereadorId === p.autorId;
+export function podeVer(s: Pick<Sessao, "perfil" | "vereadorId" | "acessos">, p: { autorId: string }) {
+  return veTodasProposicoes(s) || s.vereadorId === p.autorId;
 }
 
 export function hashConteudo(p: { ementa: string; texto: string }) {
