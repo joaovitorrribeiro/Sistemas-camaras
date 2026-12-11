@@ -1,0 +1,11 @@
+As cores mostram a situação de cada proposição.
+Depois de protocolada, a proposição é assinada pelo Gov.br, e o documento recebe o selo de assinado.
+No Pergunte à IA, vereadores e servidores tiram dúvidas de administração pública, com base nas normas da Câmara.
+A pauta fica guardada, e as proposições passam para em pauta.
+A reunião pode ser gravada no celular ou enviada em arquivo. O sistema transcreve, e a inteligência artificial escreve a ata.
+A ata já traz presenças, votações, encaminhamentos e pendências, com responsável e prazo.
+Pelas votações da ata, o sistema sugere o resultado de cada proposição. A secretaria confere, confirma e finaliza a ata.
+E também modelos próprios, como ofícios e portarias.
+O administrador cadastra os usuários e define o que cada perfil pode acessar.
+O portal segue o Tribunal de Contas e o PNTP, com filtros por ano, autor, tipo e objeto.
+Cada emenda tem uma página com todos os dados, inclusive os empenhos.

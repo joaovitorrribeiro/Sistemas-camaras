@@ -20,6 +20,8 @@ import {
 
 const ACEITA_FALLBACK = new Set(["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"]);
 
+import { respostaPerguntaDemo } from "./demo";
+
 let cliente: Anthropic | null = null;
 function obterCliente() {
   cliente ??= new Anthropic();
@@ -58,7 +60,8 @@ function somar(a: ReturnType<typeof tokens>, b: ReturnType<typeof tokens>) {
 export async function perguntarIa(p: { sessao: Sessao; pergunta: string; historico: unknown }): Promise<ResultadoPergunta> {
   const { sessao } = p;
   const pergunta = p.pergunta.trim();
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const demo = process.env.IA_DEMO === "1";
+  if (!demo && !process.env.ANTHROPIC_API_KEY) {
     return { ok: false, erro: "A IA não está configurada: defina ANTHROPIC_API_KEY no arquivo .env do servidor." };
   }
   const erro = erroPergunta(pergunta);
@@ -90,6 +93,15 @@ export async function perguntarIa(p: { sessao: Sessao; pergunta: string; histori
     });
 
   const cotaDepois = { ...cota, usadasUsuario: cota.usadasUsuario + 1, usadasCamara: cota.usadasCamara + 1 };
+  if (demo) {
+    // Modo demonstração (vídeo): resposta simulada
+    await new Promise((r) => setTimeout(r, 2200 + Math.random() * 800));
+    const texto = respostaPerguntaDemo(pergunta);
+    const uso = { entrada: 3100, saida: Math.round(texto.length / 3.5), cacheLeitura: 2600, cacheEscrita: 0 };
+    await registrar({ acao: "PERGUNTA", modelo: modeloResposta, sucesso: true, resultado: texto, uso, custo: 0.006 });
+    return { ok: true, texto, foraDoTema: false, cota: cotaDepois };
+  }
+
   let usoFiltro = tokens(undefined);
   let custoFiltro = 0;
 

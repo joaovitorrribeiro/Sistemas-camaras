@@ -54,8 +54,9 @@ export async function transcreverReuniao(sessao: Sessao, id: string): Promise<Re
     const texto = montarTranscricao([{ deslocamento: 0, segmentos: transcricaoSimulada({ vereadores, duracaoSegundos: duracaoInformada }) }]);
     await prisma.reuniao.update({
       where: { id },
-      data: { transcricao: `[Transcrição de exemplo: o serviço de transcrição está em modo simulação]\n${texto}`, situacao: "TRANSCRITA", erro: null, duracaoSegundos: duracaoInformada || reuniao.duracaoSegundos },
+      data: { transcricao: process.env.IA_DEMO === "1" ? texto : `[Transcrição de exemplo: o serviço de transcrição está em modo simulação]\n${texto}`, situacao: "TRANSCRITA", erro: null, duracaoSegundos: duracaoInformada || reuniao.duracaoSegundos },
     });
+    if (process.env.IA_DEMO === "1") { await new Promise((r) => setTimeout(r, 2500)); return { ok: true }; }
     return { ok: true, aviso: "Transcrição de exemplo (modo simulação). Para transcrever o áudio de verdade, configure o serviço em Base da Câmara." };
   }
 
@@ -134,7 +135,8 @@ export async function gerarAta(sessao: Sessao, id: string): Promise<Resultado> {
     });
 
   if (!process.env.ANTHROPIC_API_KEY) {
-    await salvar(ataDemonstracao({ camara, titulo: reuniao.titulo, data: reuniao.data, vereadores, pauta: itensPauta.map((i) => ({ identificacao: identificacaoProposicao(i.proposicao), ementa: i.proposicao.ementa })) }), true);
+    await salvar(ataDemonstracao({ camara, titulo: reuniao.titulo, data: reuniao.data, vereadores, pauta: itensPauta.map((i) => ({ identificacao: identificacaoProposicao(i.proposicao), ementa: i.proposicao.ementa })) }), process.env.IA_DEMO !== "1");
+    if (process.env.IA_DEMO === "1") { await new Promise((r) => setTimeout(r, 2500)); return { ok: true }; }
     return { ok: true, aviso: "Ata de demonstração: a IA está sem chave (ANTHROPIC_API_KEY), então o texto não veio da gravação." };
   }
 

@@ -4,6 +4,7 @@ import { prisma } from "../db";
 import type { Sessao } from "../sessao";
 import { avaliarCota, cotaDoPerfil, inicioDoMes, TETO_PADRAO_CAMARA, type SituacaoCota } from "./cotas";
 import { custoEstimadoUsd } from "./precos";
+import { respostaDemo, tokensDemo } from "./demo";
 import { ACOES_IA, INSTRUCOES_FIXAS, LIMITE_CARACTERES_ENTRADA, blocoBaseDaCamara, type AcaoIa } from "./prompts";
 
 /**
@@ -55,7 +56,8 @@ export async function executarIa(p: {
   proposicaoId?: string;
 }): Promise<ResultadoIa> {
   const { sessao, acao } = p;
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const demo = process.env.IA_DEMO === "1";
+  if (!demo && !process.env.ANTHROPIC_API_KEY) {
     return { ok: false, erro: "A IA não está configurada: defina ANTHROPIC_API_KEY no arquivo .env do servidor." };
   }
   if (p.entradaUsuario.length > LIMITE_CARACTERES_ENTRADA) {
@@ -112,6 +114,13 @@ export async function executarIa(p: {
       },
     });
   };
+
+  if (demo) {
+    await new Promise((r) => setTimeout(r, 1800 + Math.random() * 900));
+    const texto = respostaDemo(acao, p.mensagem);
+    const uso = await registrar({ sucesso: true, modelo, resultado: texto, uso: tokensDemo(acao, p.mensagem, texto) as Anthropic.Beta.BetaUsage });
+    return { ok: true, texto, usoId: uso.id, cota: { ...cota, usadasUsuario: cota.usadasUsuario + 1, usadasCamara: cota.usadasCamara + 1 } };
+  }
 
   try {
     const resposta = await obterCliente().beta.messages.create({

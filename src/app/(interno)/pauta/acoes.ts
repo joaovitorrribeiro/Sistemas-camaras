@@ -35,7 +35,7 @@ export async function gerarPauta(dados: { ids: string[]; sessao: string; data: s
     proposicoes: proposicoes.map((p) => ({ identificacao: identificacaoProposicao(p), autor: p.autor.nome, ementa: p.ementa, tipo: p.tipo, nomeTipo: p.nomeTipo })),
   });
   // Sem IA configurada: monta uma pauta simples, na ordem do tipo, para a secretaria ajustar
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!process.env.ANTHROPIC_API_KEY && process.env.IA_DEMO !== "1") {
     const linhas = proposicoes.map((p, i) => `${i + 1}. ${identificacaoProposicao(p)}, de autoria do(a) Vereador(a) ${p.autor.nome}: ${p.ementa || "[PREENCHER: ementa]"}`);
     const texto = `PAUTA DA ${dados.sessao.toUpperCase()}\n${dataFormatada}\n\nORDEM DO DIA\n\n${linhas.join("\n")}${dados.observacoes.trim() ? `\n\nObservações: ${dados.observacoes.trim()}` : ""}\n\n[Pauta montada sem IA: a chave da IA não está configurada. Revise antes de guardar.]`;
     return { ok: true, texto };
