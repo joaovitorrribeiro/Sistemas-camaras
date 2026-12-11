@@ -49,7 +49,8 @@ export function podeCriarProposicao(a: Ator) {
 }
 
 export function podeEditarProposicao(a: Ator, p: { autorId: string; situacao: string }) {
-  if (p.situacao !== "RASCUNHO") return gerenciaTudo(a) && p.situacao !== "ARQUIVADA";
+  // Depois do resultado (aprovada/rejeitada) ou do arquivamento, o texto não muda mais
+  if (p.situacao !== "RASCUNHO") return gerenciaTudo(a) && (p.situacao === "PROTOCOLADA" || p.situacao === "EM_PAUTA");
   return gerenciaTudo(a) || (ehGabinete(a) && a.vereadorId === p.autorId);
 }
 

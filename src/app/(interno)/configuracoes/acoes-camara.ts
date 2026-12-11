@@ -130,6 +130,7 @@ export async function salvarReunioes(form: FormData) {
     where: { id: sessao.camaraId },
     data: {
       reuniaoAbaNavegador: form.get("abaNavegador") === "on",
+      pautaPelaAta: form.get("pautaPelaAta") === "on",
       transcricaoModo: form.get("transcricaoModo") === "API" ? "API" : "SIMULACAO",
       transcricaoChave: segredo(form, "transcricaoChave", c.transcricaoChave),
       transcricaoUrl: textoOpcional(form, "transcricaoUrl"),

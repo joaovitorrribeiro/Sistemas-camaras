@@ -24,7 +24,8 @@ export const SITUACOES_REUNIAO = {
   AGUARDANDO_TRANSCRICAO: "Pronta para transcrever",
   AGUARDANDO_ROBO: "Robô na reunião",
   TRANSCRITA: "Transcrita",
-  ATA_GERADA: "Ata gerada",
+  ATA_GERADA: "Ata em revisão",
+  ATA_FINALIZADA: "Ata finalizada",
 } as const;
 export type SituacaoReuniaoChave = keyof typeof SITUACOES_REUNIAO;
 
@@ -211,12 +212,17 @@ export function mensagemAta(p: {
   modelo: string;
   instrucoes: string | null;
   transcricao: string;
+  /** Proposições da pauta ligada a esta reunião (identificação · ementa) */
+  pauta?: string[];
 }): string {
   const quando = p.data.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "full", timeStyle: "short" });
   return [
     `<reuniao>\nTítulo: ${p.titulo}\nTipo: ${TIPOS_REUNIAO[p.tipo]}\nData e hora de início informadas: ${quando}\n</reuniao>`,
     `<vereadores_da_camara>\n${p.vereadores.join("\n") || "(lista não cadastrada)"}\n</vereadores_da_camara>`,
     `<modelo_de_ata>\n${p.modelo.trim()}\n</modelo_de_ata>`,
+    p.pauta?.length
+      ? `<pauta_da_reuniao>\n${p.pauta.join("\n")}\n</pauta_da_reuniao>\nNas votações, escreva a matéria com a identificação exatamente como está na pauta (ex.: "Projeto de Lei nº 12/2026"). Se uma proposição da pauta não foi votada, registre-a nas votações com resultado "Adiada" ou "Retirada de pauta", conforme a transcrição.`
+      : "",
     p.instrucoes?.trim() ? `<regras_de_redacao>\n${p.instrucoes.trim()}\n</regras_de_redacao>` : "",
     `<transcricao>\n${p.transcricao.trim()}\n</transcricao>`,
     "Redija a ata desta reunião no modelo da Câmara e devolva as listas pedidas.",
@@ -280,7 +286,31 @@ export function transcricaoSimulada(p: { vereadores: string[]; duracaoSegundos: 
 }
 
 /** Ata de demonstração para quando a IA ainda não tem chave: mostra o formato do resultado sem chamar a API. */
-export function ataDemonstracao(p: { camara: { nome: string; municipio: string }; titulo: string; data: Date; vereadores: string[] }): ResultadoAta {
+export function ataDemonstracao(p: {
+  camara: { nome: string; municipio: string };
+  titulo: string;
+  data: Date;
+  vereadores: string[];
+  /** Proposições da pauta ligada: a demonstração vota estas (aprovada, rejeitada, adiada...) */
+  pauta?: { identificacao: string; ementa: string }[];
+}): ResultadoAta {
+  const base = ataDemonstracaoPadrao(p);
+  if (!p.pauta?.length) return base;
+  const resultados = ["Aprovado por unanimidade", "Rejeitado", "Adiado a pedido do autor"];
+  const votacoes = p.pauta.map((item, i) => {
+    const resultado = resultados[i % 3];
+    return { materia: item.identificacao, resultado, votos: resultado.startsWith("Rejeitado") ? "4 favoráveis, 6 contrários" : resultado.startsWith("Aprovado") ? "Unanimidade" : "" };
+  });
+  const ordemDoDia = votacoes.map((v, i) => `Em discussão ${v.materia}, que trata de: ${(p.pauta![i].ementa || "[CONFERIR: ementa]").replace(/\.+$/, "")}. ${v.resultado}${v.votos ? ` (${v.votos})` : ""}.`).join("\n");
+  return {
+    ...base,
+    ata: base.ata.replace(/4\. ORDEM DO DIA\n[\s\S]*?\n\n5\./, `4. ORDEM DO DIA\n${ordemDoDia}\n\n5.`),
+    votacoes: [base.votacoes[0], ...votacoes],
+    pautaProxima: [...votacoes.filter((v) => v.resultado.startsWith("Adiado")).map((v) => `${v.materia}, adiada`), ...base.pautaProxima.slice(2)],
+  };
+}
+
+function ataDemonstracaoPadrao(p: { camara: { nome: string; municipio: string }; titulo: string; data: Date; vereadores: string[] }): ResultadoAta {
   const v = p.vereadores.length >= 4 ? p.vereadores : ["Ana Paula Ferreira", "Carlos Henrique Souza", "Daniela Rocha", "Eduardo Lima"];
   const [presidente, secretario, autor, opositor] = v;
   const ausente = v[v.length - 1];

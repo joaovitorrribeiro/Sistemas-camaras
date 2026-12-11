@@ -14,15 +14,18 @@ export const COR_SITUACAO_PROPOSICAO: Record<string, CorSituacao> = {
   RASCUNHO: "cinza",
   PROTOCOLADA: "azul",
   EM_PAUTA: "violeta",
-  ARQUIVADA: "vermelho",
+  APROVADA: "verde",
+  REJEITADA: "vermelho",
+  ARQUIVADA: "cinza",
 };
 
 export const COR_SITUACAO_REUNIAO: Record<string, CorSituacao> = {
   RECEBENDO: "cinza",
   AGUARDANDO_TRANSCRICAO: "ambar",
-  AGUARDANDO_ROBO: "violeta",
+  AGUARDANDO_ROBO: "ambar",
   TRANSCRITA: "azul",
-  ATA_GERADA: "verde",
+  ATA_GERADA: "violeta",
+  ATA_FINALIZADA: "verde",
 };
 
 export function SeloSituacao({ texto, cor, grande }: { texto: string; cor: CorSituacao; grande?: boolean }) {

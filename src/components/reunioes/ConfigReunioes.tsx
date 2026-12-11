@@ -151,6 +151,17 @@ export async function ConfigReunioes({ camara: c, avisoMeet }: { camara: Camara;
         </div>
 
         <div className="space-y-2 border-t border-slate-100 pt-5">
+          <h3 className="font-medium">Resultado das proposições da pauta</h3>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="pautaPelaAta" defaultChecked={c.pautaPelaAta} className="mt-1" />
+            <span>
+              Sugerir o resultado pelas votações da ata (aprovada, rejeitada ou adiada). A secretaria sempre confere antes de valer.
+              <span className="block text-slate-600">Desligado, a secretaria escolhe o resultado de cada proposição à mão, na tela da reunião.</span>
+            </span>
+          </label>
+        </div>
+
+        <div className="space-y-2 border-t border-slate-100 pt-5">
           <h3 className="font-medium">Modelo da ata</h3>
           <p className="text-xs text-slate-500">A IA escreve a ata seguindo este modelo. Cole aqui a estrutura de uma ata da Câmara. Em branco, usa o modelo padrão.</p>
           <textarea name="modeloAta" rows={12} defaultValue={c.modeloAta ?? ""} placeholder={MODELO_ATA_PADRAO} className="campo font-serif" />

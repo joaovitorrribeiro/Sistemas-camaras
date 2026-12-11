@@ -16,7 +16,8 @@ import {
   type Presenca,
   type Votacao,
 } from "@/lib/reunioes/comum";
-import { excluirReuniao, salvarAta, salvarDados } from "../acoes";
+import { excluirReuniao, finalizarAta, reabrirAta, salvarAta, salvarDados } from "../acoes";
+import { PautaDaReuniao } from "@/components/reunioes/PautaDaReuniao";
 import { ItemPendencia } from "@/components/reunioes/ItemPendencia";
 
 function listaJson<T>(v: unknown): T[] {
@@ -34,7 +35,7 @@ export default async function Reuniao({ params }: PageProps<"/reunioes/[id]">) {
   const { id } = await params;
   const r = await prisma.reuniao.findFirst({
     where: { id, camaraId: sessao.camaraId },
-    include: { partes: { orderBy: { ordem: "asc" }, select: { ordem: true, nome: true, tamanho: true, duracaoSegundos: true } }, criadaPor: { select: { nome: true } } },
+    include: { camara: { select: { pautaPelaAta: true } }, partes: { orderBy: { ordem: "asc" }, select: { ordem: true, nome: true, tamanho: true, duracaoSegundos: true } }, criadaPor: { select: { nome: true } } },
   });
   if (!r) notFound();
   const gestor = podeGerenciarReunioes(sessao);
@@ -44,6 +45,7 @@ export default async function Reuniao({ params }: PageProps<"/reunioes/[id]">) {
   const pauta = listaJson<string>(r.pautaProxima);
   const pendencias = listaJson<Pendencia>(r.pendencias);
   const temAudio = r.partes.length > 0;
+  const finalizada = r.situacao === "ATA_FINALIZADA";
 
   return (
     <div className="space-y-8">
@@ -87,7 +89,28 @@ export default async function Reuniao({ params }: PageProps<"/reunioes/[id]">) {
               {temAudio && <BotaoProcessar reuniaoId={r.id} acao="transcrever" rotulo="Transcrever de novo" secundario />}
             </div>
           )}
-          {r.situacao === "ATA_GERADA" && <p className="text-sm text-slate-600">Revise a ata abaixo, salve e baixe o PDF para assinar (pode usar a assinatura Gov.br manual).</p>}
+          {r.situacao === "ATA_GERADA" && (
+            <div className="space-y-2 border-t border-slate-100 pt-4">
+              <p className="text-sm text-slate-600">Ata em revisão: corrija o texto abaixo e salve. Quando estiver aprovada, finalize. Depois de finalizada, ela não pode mais ser alterada.</p>
+              <form action={finalizarAta.bind(null, r.id)}>
+                <button className="botao">✓ Finalizar ata</button>
+              </form>
+            </div>
+          )}
+          {finalizada && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-emerald-800">
+                Ata finalizada
+                {r.ataFinalizadaEm && ` em ${r.ataFinalizadaEm.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}`}
+                {r.ataFinalizadaPor && ` por ${r.ataFinalizadaPor}`}. Baixe o PDF para assinar e publicar.
+              </p>
+              {sessao.perfil === "ADMIN" && (
+                <form action={reabrirAta.bind(null, r.id)}>
+                  <button className="text-sm text-slate-600 hover:underline">Reabrir para correção (administrador)</button>
+                </form>
+              )}
+            </div>
+          )}
         </section>
       )}
 
@@ -103,12 +126,12 @@ export default async function Reuniao({ params }: PageProps<"/reunioes/[id]">) {
             </p>
           )}
           <form action={salvarAta.bind(null, r.id)} className="cartao space-y-3">
-            <textarea name="ata" rows={22} defaultValue={r.ata} readOnly={!gestor} className="campo font-serif leading-relaxed" />
+            <textarea name="ata" rows={22} defaultValue={r.ata} readOnly={!gestor || finalizada} className="campo font-serif leading-relaxed" />
             <div>
               <label className="rotulo" htmlFor="pautaProxima">Pauta da próxima reunião (um item por linha)</label>
-              <textarea id="pautaProxima" name="pautaProxima" rows={Math.max(3, pauta.length + 1)} defaultValue={pauta.join("\n")} readOnly={!gestor} className="campo" />
+              <textarea id="pautaProxima" name="pautaProxima" rows={Math.max(3, pauta.length + 1)} defaultValue={pauta.join("\n")} readOnly={!gestor || finalizada} className="campo" />
             </div>
-            {gestor && <button className="botao-secundario">Salvar ata e pauta</button>}
+            {gestor && !finalizada && <button className="botao-secundario">Salvar ata e pauta</button>}
           </form>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -168,6 +191,14 @@ export default async function Reuniao({ params }: PageProps<"/reunioes/[id]">) {
           </div>
         </section>
       )}
+
+      <PautaDaReuniao
+        reuniaoId={r.id}
+        camaraId={sessao.camaraId}
+        gestor={gestor}
+        sugerirPelaAta={r.camara.pautaPelaAta}
+        ata={r.ata ? { votacoes, pautaProxima: pauta } : null}
+      />
 
       {r.transcricao && (
         <details className="cartao">

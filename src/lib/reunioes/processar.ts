@@ -5,6 +5,7 @@ import type { Sessao } from "../sessao";
 import { modeloDoNivel, situacaoCota } from "../ia/executar";
 import { custoEstimadoUsd } from "../ia/precos";
 import { blocoBaseDaCamara } from "../ia/prompts";
+import { identificacaoProposicao } from "../rotulos";
 import {
   ESQUEMA_ATA,
   INSTRUCOES_ATA,
@@ -40,6 +41,7 @@ async function reuniaoDaSessao(sessao: Sessao, id: string) {
 export async function transcreverReuniao(sessao: Sessao, id: string): Promise<Resultado> {
   const reuniao = await reuniaoDaSessao(sessao, id);
   if (!reuniao) return { ok: false, erro: "Reunião não encontrada." };
+  if (reuniao.situacao === "ATA_FINALIZADA") return { ok: false, erro: "A ata desta reunião já foi finalizada." };
   const partes = await prisma.reuniaoParte.findMany({ where: { reuniaoId: id }, orderBy: { ordem: "asc" } });
   if (partes.length === 0) return { ok: false, erro: "Esta reunião ainda não tem áudio enviado." };
 
@@ -100,15 +102,18 @@ export async function transcreverReuniao(sessao: Sessao, id: string): Promise<Re
 export async function gerarAta(sessao: Sessao, id: string): Promise<Resultado> {
   const reuniao = await reuniaoDaSessao(sessao, id);
   if (!reuniao) return { ok: false, erro: "Reunião não encontrada." };
+  if (reuniao.situacao === "ATA_FINALIZADA") return { ok: false, erro: "A ata desta reunião já foi finalizada." };
   if (!reuniao.transcricao?.trim()) return { ok: false, erro: "Transcreva a reunião antes de gerar a ata." };
   if (reuniao.transcricao.length > LIMITE_CARACTERES_TRANSCRICAO) {
     return { ok: false, erro: "A transcrição é longa demais para uma ata só (mais de 5 horas). Divida a reunião em partes." };
   }
 
-  const [camara, vereadores, documentos] = await Promise.all([
+  const [camara, vereadores, documentos, itensPauta] = await Promise.all([
     prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId } }),
     nomesDosVereadores(sessao.camaraId),
     prisma.documentoReferencia.findMany({ where: { camaraId: sessao.camaraId, ativo: true }, orderBy: [{ tipo: "asc" }, { criadoEm: "asc" }] }),
+    // Pauta ligada a esta reunião: a IA usa as identificações exatas nas votações
+    prisma.itemPauta.findMany({ where: { pauta: { reuniaoId: id, camaraId: sessao.camaraId } }, orderBy: [{ pautaId: "asc" }, { ordem: "asc" }], include: { proposicao: true } }),
   ]);
 
   const salvar = (r: NonNullable<ReturnType<typeof lerResultadoAta>>, demonstracao: boolean) =>
@@ -129,7 +134,7 @@ export async function gerarAta(sessao: Sessao, id: string): Promise<Resultado> {
     });
 
   if (!process.env.ANTHROPIC_API_KEY) {
-    await salvar(ataDemonstracao({ camara, titulo: reuniao.titulo, data: reuniao.data, vereadores }), true);
+    await salvar(ataDemonstracao({ camara, titulo: reuniao.titulo, data: reuniao.data, vereadores, pauta: itensPauta.map((i) => ({ identificacao: identificacaoProposicao(i.proposicao), ementa: i.proposicao.ementa })) }), true);
     return { ok: true, aviso: "Ata de demonstração: a IA está sem chave (ANTHROPIC_API_KEY), então o texto não veio da gravação." };
   }
 
@@ -184,6 +189,7 @@ export async function gerarAta(sessao: Sessao, id: string): Promise<Resultado> {
               modelo: camara.modeloAta || MODELO_ATA_PADRAO,
               instrucoes: camara.instrucoesAta,
               transcricao: reuniao.transcricao,
+              pauta: itensPauta.map((i) => `${identificacaoProposicao(i.proposicao)} · ${i.proposicao.ementa}`),
             }),
           },
         ],

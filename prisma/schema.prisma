@@ -54,6 +54,9 @@ model Camara {
   assinaturas    AssinaturaProposicao[]
   solicitacoesAssinatura SolicitacaoAssinatura[]
   reunioes       Reuniao[]
+  pautas         Pauta[]
+  // Ciclo da pauta: o sistema sugere o resultado de cada proposição pelas votações da ata (a secretaria confere antes de valer)
+  pautaPelaAta   Boolean @default(true)
 
   // ----- Gravação de reuniões (ata pela IA) -----
   // Celular e envio de arquivo estão sempre ligados. Reunião online: cada opção se liga aqui.
@@ -172,6 +175,7 @@ model Usuario {
   assinaturas AssinaturaProposicao[]
   solicitacoesAssinatura SolicitacaoAssinatura[]
   reunioes    Reuniao[]
+  pautas      Pauta[]
 
   @@index([camaraId])
 }
@@ -363,6 +367,8 @@ enum SituacaoProposicao {
   RASCUNHO
   PROTOCOLADA
   EM_PAUTA
+  APROVADA // resultado conferido pela secretaria (pela ata da reunião ou à mão)
+  REJEITADA
   ARQUIVADA
 }
 
@@ -387,6 +393,7 @@ model Proposicao {
   atualizadaEm DateTime          @updatedAt
 
   usosIa UsoIa[]
+  itensPauta ItemPauta[]
   assinaturas AssinaturaProposicao[] @relation("assinaturas")
   solicitacoesAssinatura SolicitacaoAssinatura[]
   // PDF assinado que vale como documento oficial, fixado no protocolo
@@ -492,7 +499,8 @@ enum SituacaoReuniao {
   AGUARDANDO_TRANSCRICAO
   AGUARDANDO_ROBO // robô na reunião; a transcrição chega quando ela acabar
   TRANSCRITA
-  ATA_GERADA
+  ATA_GERADA // ata em revisão
+  ATA_FINALIZADA // aprovada pela secretaria: não se edita mais
 }
 
 model Reuniao {
@@ -521,6 +529,9 @@ model Reuniao {
   pendencias      Json? // [{ descricao, responsavel, prazo, concluida }]
   ataDemonstracao Boolean   @default(false)
   ataGeradaEm DateTime?
+  ataFinalizadaEm  DateTime?
+  ataFinalizadaPor String?
+  pautas      Pauta[]
   erro        String?
   criadaEm    DateTime        @default(now())
   atualizadaEm DateTime       @updatedAt
@@ -546,4 +557,47 @@ model ReuniaoParte {
   criadaEm    DateTime @default(now())
 
   @@unique([reuniaoId, ordem])
+}
+
+// ================= Pautas guardadas =================
+
+// Pauta montada para uma reunião: o texto e as proposições que entraram nela
+model Pauta {
+  id          String   @id @default(cuid())
+  camaraId    String
+  camara      Camara   @relation(fields: [camaraId], references: [id])
+  sessao      String // ex.: "Reunião Ordinária"
+  data        DateTime
+  texto       String
+  // Reunião em que a pauta foi votada (ligada depois, na tela da reunião)
+  reuniaoId   String?
+  reuniao     Reuniao? @relation(fields: [reuniaoId], references: [id], onDelete: SetNull)
+  criadaPorId String
+  criadaPor   Usuario  @relation(fields: [criadaPorId], references: [id])
+  criadaEm    DateTime @default(now())
+  // Resultados conferidos pela secretaria
+  conferidaEm  DateTime?
+  conferidaPor String?
+
+  itens ItemPauta[]
+
+  @@index([camaraId, data])
+}
+
+enum ResultadoItemPauta {
+  APROVADA
+  REJEITADA
+  ADIADA // volta para a fila da próxima pauta
+}
+
+model ItemPauta {
+  id           String              @id @default(cuid())
+  pautaId      String
+  pauta        Pauta               @relation(fields: [pautaId], references: [id], onDelete: Cascade)
+  proposicaoId String
+  proposicao   Proposicao          @relation(fields: [proposicaoId], references: [id], onDelete: Cascade)
+  ordem        Int
+  resultado    ResultadoItemPauta?
+
+  @@unique([pautaId, proposicaoId])
 }
