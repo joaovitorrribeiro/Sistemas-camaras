@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { lerSessao } from "@/lib/sessao";
-import { ehGabinete } from "@/lib/permissoes";
+import { veTodasProposicoes } from "@/lib/permissoes";
 
 // Arquivos de transparência (plano de trabalho, relatório de gestão) são públicos.
 // PDFs assinados de proposições (publico = false) só abrem para quem está logado na mesma Câmara.
@@ -11,7 +11,7 @@ export async function GET(_: Request, ctx: RouteContext<"/arquivos/[id]">) {
   if (!arquivo.publico) {
     const sessao = await lerSessao();
     if (!sessao || sessao.camaraId !== arquivo.camaraId) return new Response("Arquivo não encontrado", { status: 404 });
-    if (ehGabinete(sessao)) {
+    if (!veTodasProposicoes(sessao)) {
       // Gabinete só abre os documentos do próprio vereador
       const a = await prisma.assinaturaProposicao.findFirst({ where: { arquivoId: id }, include: { proposicao: { select: { autorId: true } } } });
       if (a && a.proposicao.autorId !== sessao.vereadorId) return new Response("Arquivo não encontrado", { status: 404 });

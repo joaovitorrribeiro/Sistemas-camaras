@@ -122,3 +122,99 @@ export function identificacaoProposicao(p: { tipo: TipoProposicaoChave; nomeTipo
   const nome = nomeDoTipo(p.tipo, p.nomeTipo);
   return p.numero ? `${nome} nº ${p.numero}/${p.ano}` : `${nome} (rascunho)`;
 }
+
+// ----- Emendas: campos do PNTP 2026 e da IN TCE-MG 05/2025 -----
+
+export const TIPOS_EMENDA = {
+  INDIVIDUAL: "Individual",
+  BANCADA: "De bancada",
+  COMISSAO: "De comissão",
+  COLETIVA: "Coletiva",
+} as const;
+export type TipoEmendaChave = keyof typeof TIPOS_EMENDA;
+
+export const ORIGENS_EMENDA = {
+  MUNICIPAL: "Municipal",
+  ESTADUAL: "Estadual",
+  FEDERAL: "Federal",
+} as const;
+export type OrigemEmendaChave = keyof typeof ORIGENS_EMENDA;
+
+export const FORMAS_REPASSE = {
+  APLICACAO_DIRETA: "Aplicação direta",
+  TRANSFERENCIA_ESPECIAL: "Transferência especial",
+  FUNDO_A_FUNDO: "Fundo a fundo",
+  CONVENIO: "Convênio",
+  TERMO_FOMENTO: "Termo de fomento",
+  TERMO_COLABORACAO: "Termo de colaboração",
+  OUTRA: "Outra",
+} as const;
+export type FormaRepasseChave = keyof typeof FORMAS_REPASSE;
+
+export const NATUREZAS_JURIDICAS = {
+  ADMINISTRACAO_PUBLICA: "Administração pública",
+  OSC: "Organização da sociedade civil",
+  CONSORCIO_PUBLICO: "Consórcio público",
+  PJ_PRIVADA: "Pessoa jurídica de direito privado",
+  OUTRA: "Outra",
+} as const;
+export type NaturezaJuridicaChave = keyof typeof NATUREZAS_JURIDICAS;
+
+export const ATOS_APROVACAO = {
+  LOA: "Lei Orçamentária Anual (LOA)",
+  CREDITO_ADICIONAL: "Crédito adicional",
+} as const;
+export type AtoAprovacaoChave = keyof typeof ATOS_APROVACAO;
+
+/** Funções de governo (Portaria MOG nº 42/1999). */
+export const FUNCOES_GOVERNO = {
+  "01": "Legislativa",
+  "02": "Judiciária",
+  "03": "Essencial à Justiça",
+  "04": "Administração",
+  "05": "Defesa Nacional",
+  "06": "Segurança Pública",
+  "07": "Relações Exteriores",
+  "08": "Assistência Social",
+  "09": "Previdência Social",
+  "10": "Saúde",
+  "11": "Trabalho",
+  "12": "Educação",
+  "13": "Cultura",
+  "14": "Direitos da Cidadania",
+  "15": "Urbanismo",
+  "16": "Habitação",
+  "17": "Saneamento",
+  "18": "Gestão Ambiental",
+  "19": "Ciência e Tecnologia",
+  "20": "Agricultura",
+  "21": "Organização Agrária",
+  "22": "Indústria",
+  "23": "Comércio e Serviços",
+  "24": "Comunicações",
+  "25": "Energia",
+  "26": "Transporte",
+  "27": "Desporto e Lazer",
+  "28": "Encargos Especiais",
+} as const;
+export type FuncaoGovernoChave = keyof typeof FUNCOES_GOVERNO;
+
+/** Função de governo sugerida para cada área interna (usada quando a função não foi escolhida). */
+export const FUNCAO_DA_AREA: Record<AreaChave, FuncaoGovernoChave | null> = {
+  SAUDE: "10",
+  EDUCACAO: "12",
+  ASSISTENCIA_SOCIAL: "08",
+  INFRAESTRUTURA: "15",
+  ESPORTE_LAZER: "27",
+  CULTURA: "13",
+  AGRICULTURA: "20",
+  MEIO_AMBIENTE: "18",
+  SEGURANCA: "06",
+  OUTRA: null,
+};
+
+/** Função de governo da emenda: a escolhida, ou a sugerida pela área. Ex.: "10 - Saúde". */
+export function funcaoDaEmenda(e: { funcaoGoverno?: string | null; area: AreaChave }): string {
+  const cod = (e.funcaoGoverno && e.funcaoGoverno in FUNCOES_GOVERNO ? e.funcaoGoverno : FUNCAO_DA_AREA[e.area]) as FuncaoGovernoChave | null;
+  return cod ? `${cod} - ${FUNCOES_GOVERNO[cod]}` : "Não informada";
+}

@@ -27,3 +27,12 @@ export function formatarCnpj(valor: string | null | undefined): string {
   if (c.length !== 14) return valor;
   return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
 }
+
+/** CPF ou CNPJ para exibir. CPF sai mascarado (***.456.789-**), como os portais fazem por causa da LGPD. */
+export function formatarDocumento(valor: string | null | undefined): string {
+  if (!valor) return "";
+  const d = somenteDigitos(valor);
+  if (d.length === 14) return formatarCnpj(d);
+  if (d.length === 11) return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;
+  return valor;
+}

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
-import { gerenciaTudo, podeCriarProposicao, podeEditarProposicao } from "@/lib/permissoes";
+import { gerenciaProposicoes, podeCriarProposicao, podeEditarProposicao, podeUsarIaNoEditor, veTodasProposicoes } from "@/lib/permissoes";
 import { lerValorDoTipo, type TipoProposicaoChave } from "@/lib/rotulos";
 import { MODELOS_PADRAO } from "@/lib/ia/modelos-padrao";
 import { executarIa } from "@/lib/ia/executar";
@@ -28,7 +28,7 @@ export async function criarProposicao(form: FormData) {
   const autorId = String(form.get("autorId") ?? "");
   if (!escolhido) redirect("/proposicoes/nova");
   const { tipo, nomeTipo } = escolhido;
-  if (!gerenciaTudo(sessao) && autorId !== sessao.vereadorId) redirect("/proposicoes/nova");
+  if (!gerenciaProposicoes(sessao) && autorId !== sessao.vereadorId) redirect("/proposicoes/nova");
   const autor = await prisma.vereador.findFirst({ where: { id: autorId, camaraId: sessao.camaraId } });
   if (!autor) redirect("/proposicoes/nova");
 
@@ -137,8 +137,9 @@ export async function acaoIaProposicao(
 ): Promise<RespostaIa> {
   const { sessao, p } = await carregarParaEdicao(id);
   if (!p) return { ok: false, erro: "Proposição não encontrada." };
-  const gabineteAlheio = (sessao.perfil === "VEREADOR" || sessao.perfil === "ASSESSOR") && p.autorId !== sessao.vereadorId;
+  const gabineteAlheio = !veTodasProposicoes(sessao) && p.autorId !== sessao.vereadorId;
   if (gabineteAlheio) return { ok: false, erro: "Sem acesso a esta proposição." };
+  if (!podeUsarIaNoEditor(sessao)) return { ok: false, erro: "Seu perfil não usa os botões de IA. Fale com o administrador." };
   if (acao === "REDIGIR" && !dados.ideia?.trim()) return { ok: false, erro: "Descreva a ideia em poucas linhas." };
 
   const modelo = await modeloDaCamara(sessao.camaraId, p.tipo, p.nomeTipo);

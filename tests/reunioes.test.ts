@@ -120,11 +120,12 @@ describe("Reuniões: ata", () => {
 });
 
 describe("Reuniões: permissões", () => {
-  it("secretaria e admin gerenciam; jurídico só consulta; gabinete não vê", () => {
+  it("secretaria e admin gerenciam; jurídico e gabinete só consultam (padrão)", () => {
     expect(podeGerenciarReunioes({ perfil: "SECRETARIA", vereadorId: null })).toBe(true);
     expect(podeGerenciarReunioes({ perfil: "JURIDICO", vereadorId: null })).toBe(false);
     expect(podeVerReunioes({ perfil: "JURIDICO", vereadorId: null })).toBe(true);
-    expect(podeVerReunioes({ perfil: "VEREADOR", vereadorId: "v1" })).toBe(false);
+    expect(podeVerReunioes({ perfil: "VEREADOR", vereadorId: "v1" })).toBe(true);
+    expect(podeGerenciarReunioes({ perfil: "VEREADOR", vereadorId: "v1" })).toBe(false);
   });
 });
 

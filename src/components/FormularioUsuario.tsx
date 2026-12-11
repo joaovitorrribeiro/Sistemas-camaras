@@ -7,9 +7,9 @@ import { PERFIS, type PerfilChave } from "@/lib/rotulos";
 const DESCRICAO_PERFIL: Record<PerfilChave, string> = {
   ADMIN: "Tudo da secretaria e também o cadastro de usuários.",
   SECRETARIA: "Gerencia proposições, protocolo, pauta, emendas, vereadores e a Base da Câmara.",
-  JURIDICO: "Vê tudo e usa a IA para analisar; não edita nem protocola.",
-  VEREADOR: "Cria e edita os próprios documentos e emendas.",
-  ASSESSOR: "Trabalha para um vereador: só vê e cria documentos e emendas dele.",
+  JURIDICO: "Vê tudo e usa a IA para analisar; não edita nem protocola (ajustável em Acessos por perfil).",
+  VEREADOR: "Cria e edita os próprios documentos e emendas; vê pauta e atas (ajustável em Acessos por perfil).",
+  ASSESSOR: "Trabalha para um vereador: só vê e cria documentos e emendas dele (ajustável em Acessos por perfil).",
 };
 
 interface Props {

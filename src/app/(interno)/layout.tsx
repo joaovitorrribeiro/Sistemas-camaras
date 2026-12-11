@@ -2,7 +2,7 @@ import Link from "next/link";
 import { exigirSessao } from "@/lib/sessao";
 import { prisma } from "@/lib/db";
 import { PERFIS } from "@/lib/rotulos";
-import { podeConfigurarBase, podeGerenciarUsuarios, podeGerenciarVereadores, podeMontarPauta, podeVerReunioes } from "@/lib/permissoes";
+import { podeConfigurarBase, podeGerenciarUsuarios, podeGerenciarVereadores, podePerguntarIa, podeVerPauta, podeVerReunioes } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { sair } from "../login/acoes";
 
@@ -26,10 +26,10 @@ export default async function LayoutInterno({ children }: LayoutProps<"/">) {
           </Link>
           <nav className="flex gap-4 text-sm text-white/85">
             <Link href="/proposicoes" className="hover:text-white">Proposições</Link>
-            {podeMontarPauta(sessao) && <Link href="/pauta" className="hover:text-white">Pauta</Link>}
+            {podeVerPauta(sessao) && <Link href="/pauta" className="hover:text-white">Pauta</Link>}
             {podeVerReunioes(sessao) && <Link href="/reunioes" className="hover:text-white">Reuniões e atas</Link>}
             <Link href="/emendas" className="hover:text-white">Emendas</Link>
-            <Link href="/pergunte" className="hover:text-white">Pergunte à IA</Link>
+            {podePerguntarIa(sessao) && <Link href="/pergunte" className="hover:text-white">Pergunte à IA</Link>}
             {podeGerenciarVereadores(sessao) && (
               <Link href="/vereadores" className="hover:text-white">Vereadores</Link>
             )}

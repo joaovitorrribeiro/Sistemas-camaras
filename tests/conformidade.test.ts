@@ -22,6 +22,11 @@ const completa: DadosConformidade = {
   conta: "999-1",
   area: "SAUDE",
   anuenciaSus: "CONCEDIDA",
+  acaoOrcamentaria: "2.045 - Manutenção da Atenção Básica",
+  processoAdministrativo: "123/2026",
+  naturezaJuridica: "ADMINISTRACAO_PUBLICA",
+  municipioRecebedor: "Vale Verde/MG",
+  municipioRecebedorCnpj: "11222333000181",
 };
 
 describe("verificador de conformidade IN TCE-MG 05/2025", () => {
@@ -59,8 +64,8 @@ describe("verificador de conformidade IN TCE-MG 05/2025", () => {
     const r = resumirConformidade(
       verificarConformidade({ vereadorNome: "Ana", partidoNaEpoca: "PSD", objeto: "Reforma da escola municipal do Centro", valor: 1000, area: "EDUCACAO" }),
     );
-    // I, III, IV, X (não exigível) e XVII (não se aplica) contam como atendidos
-    expect(r.atendidos).toBe(5);
+    // I, IV, X (não exigível) e XVII (não se aplica) contam como atendidos; III agora pede a ação orçamentária
+    expect(r.atendidos).toBe(4);
     expect(r.pendentes.map((p) => p.inciso)).toContain("II");
   });
 });

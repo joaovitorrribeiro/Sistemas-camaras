@@ -7,6 +7,8 @@ import { exigirSessao } from "@/lib/sessao";
 import { podeGerenciarUsuarios } from "@/lib/permissoes";
 import { exigeGabinete, gerarSenhaProvisoria, validarUsuario } from "@/lib/usuarios";
 import type { PerfilChave } from "@/lib/rotulos";
+import { acessosDoFormulario } from "@/lib/acessos";
+import { Prisma } from "@/generated/prisma/client";
 
 export interface EstadoUsuario {
   erro?: string;
@@ -100,4 +102,21 @@ export async function redefinirSenha(id: string, _: EstadoUsuario): Promise<Esta
   const senha = gerarSenhaProvisoria();
   await prisma.usuario.update({ where: { id }, data: { senhaHash: await bcrypt.hash(senha, 10), trocarSenha: true } });
   return { ok: "Senha redefinida.", senhaProvisoria: senha };
+}
+
+export interface EstadoAcessos {
+  ok?: string;
+  erro?: string;
+}
+
+/** Grava a tabela "Acessos por perfil" (só o administrador). */
+export async function salvarAcessosPerfis(_: EstadoAcessos, form: FormData): Promise<EstadoAcessos> {
+  const sessao = await exigirAdmin();
+  const restaurar = form.get("restaurar") === "1";
+  await prisma.camara.update({
+    where: { id: sessao.camaraId },
+    data: { acessosPerfis: restaurar ? Prisma.DbNull : acessosDoFormulario(form) },
+  });
+  revalidatePath("/", "layout");
+  return { ok: restaurar ? "Padrões restaurados." : "Acessos salvos. Valem no próximo clique de cada usuário." };
 }

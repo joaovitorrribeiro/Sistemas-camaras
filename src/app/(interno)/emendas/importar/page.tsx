@@ -16,6 +16,7 @@ export default async function ImportarExecucao() {
       orderBy: { exercicio: "desc" },
     })
   ).map((x) => x.exercicio);
+  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { execucaoPorEmpenho: true } });
 
   return (
     <div className="space-y-6">
@@ -30,7 +31,7 @@ export default async function ImportarExecucao() {
       {exercicios.length === 0 ? (
         <p className="cartao text-slate-600">Ainda não há emendas aprovadas para receber a execução.</p>
       ) : (
-        <ImportadorExecucao exercicios={exercicios} />
+        <ImportadorExecucao exercicios={exercicios} porEmpenho={camara.execucaoPorEmpenho} />
       )}
     </div>
   );

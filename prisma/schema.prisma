@@ -27,7 +27,23 @@ model Camara {
   numeracaoProtocolo ModoNumeracao @default(AUTOMATICA)
   // Painel público de emendas: mostrar empenhado, liquidado e pago
   mostrarExecucaoPublica Boolean @default(true)
+  // ----- Emendas e portal (PNTP 2026 / IN TCE-MG 05/2025). Cada item liga e desliga por Câmara. -----
+  cnpjMunicipio          String? // CNPJ da Prefeitura: padrão do inciso XII (Município recebedor)
+  emendaCamposPntp       Boolean @default(true) // tipo, origem, forma de repasse, função, previsto x repassado, datas
+  portalFiltros          Boolean @default(true) // filtros por autor, tipo e objeto no painel público
+  portalDetalhe          Boolean @default(true) // página com todos os campos de cada emenda
+  execucaoPorEmpenho     Boolean @default(true) // execução detalhada por empenho (credor, nº, descrição)
+  portalDeclaracao       Boolean @default(true) // declaração de "não houve emendas/execução" no exercício
+  portalAnosHistorico    Int     @default(3) // anos anteriores sempre listados no painel (0 = só os anos com emendas)
+  alertaTetoEmendas      Boolean @default(true) // aviso do teto de % da RCL
+  percentualTetoEmendas  Decimal @default(1.55) @db.Decimal(5, 2)
+  percentualSaudeEmendas Int     @default(50) // mínimo para saúde (0 = não avisa)
+  alertaRelatorioGestao  Boolean @default(true) // aviso do prazo de 30/06 do relatório de gestão
+  declaracaoNaoVinculo   Boolean @default(true) // pedir declaração de não vínculo com o beneficiário
+  rclEmendas             RclEmendas[]
   cotasPorPerfil    Json? // { "VEREADOR": 150, "ASSESSOR": 300, ... }
+  // Acessos por perfil escolhidos pelo administrador (null = padrões do sistema)
+  acessosPerfis     Json? // { "VEREADOR": { "PAUTA_VER": true, ... }, ... }
 
   // Assinatura com Gov.br (API de assinatura avançada do ITI). Cada Câmara se credencia e recebe as próprias chaves.
   govbrModo         ModoGovbr @default(DESATIVADA)
@@ -222,6 +238,42 @@ enum AnuenciaSus {
   CONCEDIDA
 }
 
+enum TipoEmenda {
+  INDIVIDUAL
+  BANCADA
+  COMISSAO
+  COLETIVA
+}
+
+enum OrigemEmenda {
+  MUNICIPAL
+  ESTADUAL
+  FEDERAL
+}
+
+enum FormaRepasse {
+  APLICACAO_DIRETA
+  TRANSFERENCIA_ESPECIAL
+  FUNDO_A_FUNDO
+  CONVENIO
+  TERMO_FOMENTO
+  TERMO_COLABORACAO
+  OUTRA
+}
+
+enum NaturezaJuridica {
+  ADMINISTRACAO_PUBLICA
+  OSC
+  CONSORCIO_PUBLICO
+  PJ_PRIVADA
+  OUTRA
+}
+
+enum AtoAprovacao {
+  LOA
+  CREDITO_ADICIONAL
+}
+
 enum SituacaoEmenda {
   RASCUNHO
   PROPOSTA // apresentada, em discussão na LOA
@@ -244,14 +296,18 @@ model Emenda {
   area     Area
 
   // --- Campos do art. 7º da IN TCE-MG 05/2025 ---
-  // I   parlamentar proponente (nome e partido)
+  // I   parlamentar proponente (nome, partido e unidade parlamentar)
   vereadorId        String
   vereador          Vereador     @relation(fields: [vereadorId], references: [id])
   partidoNaEpoca    String // partido do autor no momento da emenda
-  // II  número da emenda vinculado à LOA
+  unidadeParlamentar String? // gabinete, bancada ou comissão
+  // II  número da emenda vinculado à LOA ou ao crédito adicional que a aprovou
   numeroLoa         String?
-  // III objeto detalhado da despesa
+  atoAprovacao      AtoAprovacao @default(LOA)
+  leiAprovacao      String? // nº da lei (LOA ou crédito adicional)
+  // III objeto detalhado da despesa, com a ação orçamentária
   objeto            String
+  acaoOrcamentaria  String? // código e nome da ação/projeto/atividade
   // IV  valor
   valor             Decimal      @db.Decimal(14, 2)
   // V   órgão executor
@@ -261,8 +317,9 @@ model Emenda {
   regiao            String? // bairro/região, lista definida pela Câmara
   // VII cronograma de execução
   cronograma        String?
-  // VIII instrumentos vinculados (convênio, termo de fomento etc.)
+  // VIII instrumentos vinculados (convênio, termo de fomento etc.) e processo administrativo
   instrumentos      String?
+  processoAdministrativo String?
   // IX  plano de trabalho
   planoTrabalhoUrl  String?
   // X   relatório de gestão (até 30/06 do ano seguinte ao recebimento)
@@ -270,6 +327,10 @@ model Emenda {
   // XI  recebedor/beneficiário e CNPJ
   beneficiarioNome  String?
   beneficiarioCnpj  String?
+  naturezaJuridica  NaturezaJuridica?
+  // XII Município recebedor e CNPJ (vazio = o da Câmara)
+  municipioRecebedor     String?
+  municipioRecebedorCnpj String?
   // XII data do recurso
   dataRecurso       DateTime?
   // XIII gestor responsável
@@ -283,6 +344,19 @@ model Emenda {
   // XVII anuência prévia do SUS, quando couber
   anuenciaSus       AnuenciaSus  @default(NAO_SE_APLICA)
 
+  // --- Campos do PNTP 2026 (critérios 17.2 e 17.3) ---
+  tipo              TipoEmenda   @default(INDIVIDUAL)
+  origem            OrigemEmenda @default(MUNICIPAL)
+  formaRepasse      FormaRepasse?
+  funcaoGoverno     String? // código da função (Portaria MOG 42/1999), ex.: "10" = Saúde
+  valorRepassado    Decimal?     @db.Decimal(14, 2) // valor efetivamente repassado (o previsto é "valor")
+  dataInicioPrevista DateTime?
+  dataFimPrevista    DateTime?
+
+  // Declaração do autor de que não há vínculo com o beneficiário (ADPF 854)
+  declaracaoNaoVinculoEm  DateTime?
+  declaracaoNaoVinculoPor String?
+
   // --- Execução (dados da Prefeitura) ---
   valorEmpenhado       Decimal?  @db.Decimal(14, 2)
   valorLiquidado       Decimal?  @db.Decimal(14, 2)
@@ -294,9 +368,40 @@ model Emenda {
   atualizadaEm DateTime @updatedAt
 
   historicos HistoricoEmenda[]
+  empenhos   EmpenhoEmenda[]
 
   @@unique([camaraId, codigo])
   @@index([camaraId, exercicio])
+}
+
+// Execução por empenho (dados da Prefeitura). Quando existe, os totais da emenda são a soma daqui.
+model EmpenhoEmenda {
+  id             String    @id @default(cuid())
+  emendaId       String
+  emenda         Emenda    @relation(fields: [emendaId], references: [id], onDelete: Cascade)
+  numero         String // número do empenho
+  data           DateTime?
+  credorNome     String
+  credorDocumento String? // CPF ou CNPJ, só dígitos
+  descricao      String? // objeto do gasto
+  valorEmpenhado Decimal   @db.Decimal(14, 2)
+  valorLiquidado Decimal?  @db.Decimal(14, 2)
+  valorPago      Decimal?  @db.Decimal(14, 2)
+  fonte          String?
+  atualizadoEm   DateTime  @default(now())
+
+  @@unique([emendaId, numero])
+}
+
+// Receita Corrente Líquida usada no teto das emendas de cada exercício (RCL do ano anterior)
+model RclEmendas {
+  id        String  @id @default(cuid())
+  camaraId  String
+  camara    Camara  @relation(fields: [camaraId], references: [id])
+  exercicio Int
+  rcl       Decimal @db.Decimal(16, 2)
+
+  @@unique([camaraId, exercicio])
 }
 
 // Histórico de alterações: quem mudou o quê e quando

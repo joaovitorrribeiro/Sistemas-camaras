@@ -73,22 +73,16 @@ Art. 160. A sessão ordinária compõe-se de: I - Expediente, destinado à leitu
 Art. 161. A pauta da Ordem do Dia será publicada com antecedência mínima de 48 (quarenta e oito) horas.`;
 
 async function main() {
-  // Recomeça do zero (apenas dados de exemplo)
-  await prisma.arquivo.deleteMany();
-  await prisma.ultimoNumeroProtocolo.deleteMany();
-  await prisma.usoIa.deleteMany();
-  await prisma.proposicao.deleteMany();
-  await prisma.modeloDocumento.deleteMany();
-  await prisma.ultimoNumeroEmenda.deleteMany();
-  await prisma.documentoReferencia.deleteMany();
-  await prisma.historicoEmenda.deleteMany();
-  await prisma.emenda.deleteMany();
-  await prisma.usuario.deleteMany();
-  await prisma.vereador.deleteMany();
-  await prisma.camara.deleteMany();
+  // Recomeça do zero (apenas dados de exemplo): esvazia todas as tabelas de uma vez, com as dependências
+  // (reuniões, pautas, assinaturas...), para o seed rodar de novo sobre um banco que já tem dados.
+  const tabelas = await prisma.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> '_prisma_migrations'`;
+  if (tabelas.length) {
+    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tabelas.map((t) => `"${t.tablename}"`).join(", ")} CASCADE`);
+  }
 
   const camara = await prisma.camara.create({
-    data: { nome: "Câmara Municipal de Vale Verde", municipio: "Vale Verde", slug: "vale-verde", cnpj: cnpjFicticio(1) },
+    data: { nome: "Câmara Municipal de Vale Verde", municipio: "Vale Verde", slug: "vale-verde", cnpj: cnpjFicticio(1), cnpjMunicipio: cnpjFicticio(2) },
   });
 
   const vereadores = [];
@@ -136,6 +130,7 @@ Vereador(a)`,
 
   // 2026: duas emendas por vereador, em estágios diferentes de execução
   let seq = 0;
+  let total2026 = 0;
   for (let i = 0; i < vereadores.length * 2; i++) {
     const v = vereadores[i % vereadores.length];
     const m = MODELOS[i % MODELOS.length];
@@ -147,6 +142,22 @@ Vereador(a)`,
     const pago = estagio === 3 ? valor : estagio === 2 ? valor * 0.4 : 0;
     const situacao: SituacaoEmenda = estagio === 3 ? "CONCLUIDA" : empenhado > 0 ? "EM_EXECUCAO" : "APROVADA";
     seq++;
+    total2026 += valor;
+    const fomento = m.gnd === "GND3_OUTRAS_DESPESAS_CORRENTES";
+    // Execução por empenho (PNTP 17.3): um ou dois empenhos que somam o empenhado
+    const partes = empenhado > 0 ? (i % 2 === 0 ? [1] : [0.7, 0.3]) : [];
+    const empenhos = partes.map((p, k) => ({
+      numero: `${300 + seq * 2 + k}/2026`,
+      data: new Date(Date.UTC(2026, 3 + (i % 5), 5 + k * 10, 12)),
+      credorNome: fomento ? m.beneficiario : k === 0 ? "Comercial Vale Verde Ltda." : "Construtora Serra Azul Ltda.",
+      credorDocumento: cnpjFicticio(500 + seq * 2 + k),
+      descricao: k === 0 ? m.objeto : "Complemento do objeto da emenda",
+      valorEmpenhado: Math.round(empenhado * p * 100) / 100,
+      valorLiquidado: liquidado ? Math.round(liquidado * p * 100) / 100 : null,
+      valorPago: pago ? Math.round(pago * p * 100) / 100 : null,
+      fonte: "Planilha da Prefeitura de 05/11/2026",
+      atualizadoEm: new Date("2026-11-05T13:00:00Z"),
+    }));
 
     await prisma.emenda.create({
       data: {
@@ -168,7 +179,7 @@ Vereador(a)`,
         planoTrabalhoUrl: completa ? `https://exemplo.valeverde.mg.gov.br/planos/2026-${seq}.pdf` : null,
         beneficiarioNome: m.beneficiario,
         beneficiarioCnpj: completa ? cnpjFicticio(100 + i) : null,
-        dataRecurso: empenhado > 0 ? new Date(Date.UTC(2026, 2 + (i % 6), 10)) : null,
+        dataRecurso: empenhado > 0 ? new Date(Date.UTC(2026, 2 + (i % 6), 10, 12)) : null,
         gestorResponsavel: completa ? `Secretário(a) de ${m.orgao.replace("Secretaria Municipal de ", "")}` : null,
         gnd: m.gnd,
         banco: completa ? "Banco do Brasil" : null,
@@ -180,9 +191,60 @@ Vereador(a)`,
         valorPago: pago || null,
         execucaoAtualizadaEm: empenhado > 0 ? new Date("2026-11-05T13:00:00Z") : null,
         execucaoFonte: empenhado > 0 ? "Planilha da Prefeitura de 05/11/2026" : null,
+        // IN 05/2025 (complementos) e PNTP 2026
+        leiAprovacao: "Lei nº 1.480/2025 (LOA 2026)",
+        acaoOrcamentaria: completa ? `2.${String(40 + (i % 9)).padStart(3, "0")} - ${m.orgao.replace("Secretaria Municipal de ", "Ações de ")}` : null,
+        processoAdministrativo: completa ? `${200 + seq}/2026` : null,
+        naturezaJuridica: completa ? (fomento ? "OSC" : "ADMINISTRACAO_PUBLICA") : null,
+        tipo: i % 7 === 6 ? "COLETIVA" : "INDIVIDUAL",
+        formaRepasse: fomento ? "TERMO_FOMENTO" : "APLICACAO_DIRETA",
+        valorRepassado: pago || null,
+        dataInicioPrevista: completa ? new Date(Date.UTC(2026, 2, 1, 12)) : null,
+        dataFimPrevista: completa ? new Date(Date.UTC(2026, 10, 30, 12)) : null,
+        declaracaoNaoVinculoEm: completa ? new Date("2026-02-10T12:00:00Z") : null,
+        declaracaoNaoVinculoPor: completa ? v.nome : null,
+        empenhos: { create: empenhos },
         historicos: { create: { usuarioId: secretaria.id, acao: "CRIACAO", alteracoes: {} } },
       },
     });
+  }
+
+  // RCL de 2025 para o teto das emendas de 2026 (1,55%): o exemplo usa cerca de 92% do teto
+  await prisma.rclEmendas.create({
+    data: { camaraId: camara.id, exercicio: 2026, rcl: Math.round(total2026 / 0.0155 / 0.92) },
+  });
+
+  // Série histórica (PNTP: 3 anos): 2024 e 2025 com emendas concluídas; 2023 fica sem, para mostrar a declaração
+  for (const [ano, qtd] of [[2024, 4], [2025, 5]] as const) {
+    for (let i = 0; i < qtd; i++) {
+      const v = vereadores[(i * 3 + ano) % vereadores.length];
+      const m = MODELOS[(i + ano) % MODELOS.length];
+      const valor = 30000 + i * 7500;
+      await prisma.emenda.create({
+        data: {
+          camaraId: camara.id,
+          codigo: montarCodigo(ano, i + 1),
+          exercicio: ano,
+          situacao: "CONCLUIDA",
+          area: m.area,
+          vereadorId: v.id,
+          partidoNaEpoca: v.partido,
+          numeroLoa: String(i + 1),
+          objeto: `${m.objeto} (${ano})`,
+          valor,
+          orgaoExecutor: m.orgao,
+          beneficiarioNome: m.beneficiario,
+          gnd: m.gnd,
+          valorEmpenhado: valor,
+          valorLiquidado: valor,
+          valorPago: valor,
+          valorRepassado: valor,
+          execucaoAtualizadaEm: new Date(Date.UTC(ano, 11, 20, 12)),
+          execucaoFonte: `Importação de anos anteriores (emendas-${ano}.xlsx)`,
+          historicos: { create: { usuarioId: secretaria.id, acao: "CRIACAO", alteracoes: { importacao: { de: null, para: `emendas-${ano}.xlsx` } } } },
+        },
+      });
+    }
   }
 
   // 2027: propostas em discussão na LOA (não aparecem no painel público)

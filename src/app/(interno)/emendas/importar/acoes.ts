@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
 import { podeMudarSituacao } from "@/lib/permissoes";
 import { num } from "@/lib/emendas";
-import { casarComEmendas, interpretarPlanilha, type EmendaParaCasar, type LinhaPrevia } from "@/lib/execucao";
+import { casarComEmendas, interpretarPlanilha, totaisPorEmenda, type DadosEmpenho, type EmendaParaCasar, type LinhaPrevia } from "@/lib/execucao";
 import { lerPlanilha } from "@/lib/ler-planilha";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -45,6 +45,12 @@ export async function previaImportacao(form: FormData): Promise<ResultadoPrevia>
   }
   const lida = interpretarPlanilha(linhas);
   if (lida.erro) return { erro: lida.erro };
+  if (lida.linhas.some((l) => l.empenho)) {
+    const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { execucaoPorEmpenho: true } });
+    if (!camara.execucaoPorEmpenho) {
+      return { erro: "A planilha tem a coluna do número do empenho, mas a execução por empenho está desligada na Base da Câmara." };
+    }
+  }
   if (lida.linhas.length === 0) return { erro: "A planilha não tem linhas com dados." };
   return { linhas: casarComEmendas(lida.linhas, await emendasDoExercicio(sessao.camaraId, exercicio)) };
 }
@@ -53,7 +59,7 @@ export async function previaImportacao(form: FormData): Promise<ResultadoPrevia>
 export async function confirmarImportacao(dados: {
   exercicio: number;
   fonte: string;
-  linhas: { emendaId: string; empenhado: number | null; liquidado: number | null; pago: number | null }[];
+  linhas: { emendaId: string; empenhado: number | null; liquidado: number | null; pago: number | null; empenho?: DadosEmpenho }[];
 }): Promise<{ erro?: string; atualizadas?: number }> {
   const sessao = await exigirSessao();
   if (!podeMudarSituacao(sessao)) return { erro: "Só a secretaria importa a execução." };
@@ -61,6 +67,7 @@ export async function confirmarImportacao(dados: {
   if (fonte.length < 3) return { erro: "Informe a fonte (ex.: planilha da Prefeitura de 05/11)." };
 
   const emendas = await emendasDoExercicio(sessao.camaraId, dados.exercicio);
+  if (dados.linhas.some((l) => l.empenho)) return gravarPorEmpenho(sessao, emendas, fonte, dados.linhas);
   const previa = casarComEmendas(
     dados.linhas.map((l, i) => ({
       linha: i + 1,
@@ -102,4 +109,82 @@ export async function confirmarImportacao(dados: {
   });
   revalidatePath("/emendas");
   return { atualizadas: validas.length };
+}
+
+/** Planilha por empenho: troca os empenhos das emendas da planilha e recalcula os totais. */
+async function gravarPorEmpenho(
+  sessao: { camaraId: string; usuarioId: string },
+  emendas: EmendaParaCasar[],
+  fonte: string,
+  linhas: { emendaId: string; empenhado: number | null; liquidado: number | null; pago: number | null; empenho?: DadosEmpenho }[],
+): Promise<{ erro?: string; atualizadas?: number }> {
+  const camara = await prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { execucaoPorEmpenho: true } });
+  if (!camara.execucaoPorEmpenho) return { erro: "A execução por empenho está desligada na Base da Câmara." };
+  const previa = casarComEmendas(
+    linhas.map((l, i) => ({
+      linha: i + 1,
+      codigo: emendas.find((e) => e.id === l.emendaId)?.codigo ?? "?",
+      numeroLoa: null,
+      valores: { empenhado: l.empenhado, liquidado: l.liquidado, pago: l.pago },
+      empenho: l.empenho ?? { numero: "", data: null, credorNome: "", credorDocumento: null, descricao: null },
+    })),
+    emendas,
+  );
+  const validas = previa.filter((l) => !l.erro && l.emendaId && l.empenho);
+  // Uma emenda com qualquer linha com problema fica de fora inteira, para a soma não sair errada
+  const comErro = new Set(previa.filter((l) => l.erro && l.emendaId).map((l) => l.emendaId!));
+  const totais = totaisPorEmenda(validas.filter((l) => !comErro.has(l.emendaId!)));
+  if (totais.size === 0) return { erro: "Nenhuma emenda pronta para gravar." };
+  const agora = new Date();
+
+  await prisma.$transaction(async (tx) => {
+    for (const [emendaId, t] of totais) {
+      const e = emendas.find((x) => x.id === emendaId)!;
+      await tx.empenhoEmenda.deleteMany({ where: { emendaId } });
+      await tx.empenhoEmenda.createMany({
+        data: validas
+          .filter((l) => l.emendaId === emendaId)
+          .map((l) => ({
+            emendaId,
+            numero: l.empenho!.numero,
+            data: l.empenho!.data ? new Date(`${l.empenho!.data}T12:00:00Z`) : null,
+            credorNome: l.empenho!.credorNome,
+            credorDocumento: l.empenho!.credorDocumento,
+            descricao: l.empenho!.descricao,
+            valorEmpenhado: l.valores.empenhado ?? 0,
+            valorLiquidado: l.valores.liquidado,
+            valorPago: l.valores.pago,
+            fonte,
+            atualizadoEm: agora,
+          })),
+      });
+      const alteracoes: Record<string, { de: number | null; para: number | null | string }> = {};
+      for (const [campo, chave] of [["valorEmpenhado", "empenhado"], ["valorLiquidado", "liquidado"], ["valorPago", "pago"]] as const) {
+        if (e.atual[chave] !== t[chave]) alteracoes[campo] = { de: e.atual[chave], para: t[chave] };
+      }
+      await tx.emenda.update({
+        where: { id: emendaId },
+        data: {
+          valorEmpenhado: t.empenhado,
+          valorLiquidado: t.liquidado,
+          valorPago: t.pago,
+          execucaoAtualizadaEm: agora,
+          execucaoFonte: fonte,
+          historicos: {
+            create: {
+              usuarioId: sessao.usuarioId,
+              acao: "EXECUCAO",
+              alteracoes: { ...alteracoes, empenhos: { de: null, para: validas.filter((l) => l.emendaId === emendaId).length }, importacao: { de: null, para: fonte } } as Prisma.InputJsonValue,
+            },
+          },
+        },
+      });
+    }
+    await tx.emenda.updateMany({
+      where: { id: { in: [...totais.keys()] }, situacao: "APROVADA", valorEmpenhado: { gt: 0 } },
+      data: { situacao: "EM_EXECUCAO" },
+    });
+  });
+  revalidatePath("/emendas");
+  return { atualizadas: totais.size };
 }

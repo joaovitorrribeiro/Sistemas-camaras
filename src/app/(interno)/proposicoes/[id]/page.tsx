@@ -3,7 +3,7 @@ import { SeloSituacao, COR_SITUACAO_PROPOSICAO } from "@/components/SeloSituacao
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
-import { ehGabinete, podeEditarProposicao } from "@/lib/permissoes";
+import { podeEditarProposicao, podeUsarIaNoEditor, veTodasProposicoes } from "@/lib/permissoes";
 import { SITUACOES_PROPOSICAO, formatarDataHora, identificacaoProposicao } from "@/lib/rotulos";
 import { situacaoCota } from "@/lib/ia/executar";
 import { RESULTADOS_PAUTA } from "@/lib/pauta-ciclo";
@@ -22,7 +22,7 @@ export default async function PaginaProposicao({ params, searchParams }: PagePro
       usosIa: { where: { sucesso: true }, include: { usuario: { select: { nome: true } } }, orderBy: { criadoEm: "desc" }, take: 10 },
     },
   });
-  if (!p || (ehGabinete(sessao) && p.autorId !== sessao.vereadorId)) notFound();
+  if (!p || (!veTodasProposicoes(sessao) && p.autorId !== sessao.vereadorId)) notFound();
   const [cota, camara] = await Promise.all([
     situacaoCota(sessao),
     prisma.camara.findUniqueOrThrow({ where: { id: sessao.camaraId }, select: { numeracaoProtocolo: true } }),
@@ -59,6 +59,7 @@ export default async function PaginaProposicao({ params, searchParams }: PagePro
         podeProtocolar={p.situacao === "RASCUNHO" && podeEditarProposicao(sessao, p)}
         usoInicial={{ usadas: cota.usadasUsuario, cota: cota.cotaUsuario }}
         numeracaoManual={camara.numeracaoProtocolo === "MANUAL"}
+        podeUsarIa={podeUsarIaNoEditor(sessao)}
       />
 
       <PainelAssinatura

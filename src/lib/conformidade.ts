@@ -3,8 +3,8 @@ import { cnpjValido } from "./cnpj";
 /**
  * Verificador de conformidade com o art. 7º da IN TCE-MG nº 05/2025.
  *
- * A IN lista 17 informações mínimas a divulgar sobre cada emenda. A numeração abaixo
- * segue o resumo da norma; confira com o texto oficial antes de usar em produção.
+ * A IN lista 17 informações mínimas a divulgar sobre cada emenda (art. 7º, I a XVII).
+ * A numeração abaixo segue o texto da norma publicado pela Contadoria-Geral de MG.
  */
 
 export type StatusItem = "ok" | "pendente" | "nao_aplicavel";
@@ -39,6 +39,13 @@ export interface DadosConformidade {
   conta?: string | null;
   area?: string | null;
   anuenciaSus?: string | null;
+  acaoOrcamentaria?: string | null;
+  processoAdministrativo?: string | null;
+  naturezaJuridica?: string | null;
+  municipioRecebedor?: string | null;
+  municipioRecebedorCnpj?: string | null;
+  dataInicioPrevista?: Date | null;
+  dataFimPrevista?: Date | null;
 }
 
 const preenchido = (v: string | null | undefined) => !!v && v.trim().length > 0;
@@ -83,34 +90,52 @@ export function verificarConformidade(e: DadosConformidade, hoje: Date = new Dat
     : item("XVII", "Anuência prévia do SUS", e.anuenciaSus === "CONCEDIDA", "Emenda de saúde sem anuência do SUS");
 
   const cnpjOk = cnpjValido(e.beneficiarioCnpj);
+  const cnpjMunicipioOk = cnpjValido(e.municipioRecebedorCnpj);
+  const datasPrevistas = !!e.dataInicioPrevista && !!e.dataFimPrevista;
 
   return [
     item("I", "Parlamentar proponente e partido", preenchido(e.vereadorNome) && preenchido(e.partidoNaEpoca), "Informe autor e partido"),
-    item("II", "Número da emenda vinculado à LOA", preenchido(e.numeroLoa), "Recebe o número quando a LOA é aprovada"),
+    item("II", "Número da emenda vinculado à LOA ou crédito adicional", preenchido(e.numeroLoa), "Recebe o número quando a lei é aprovada"),
     item(
       "III",
-      "Objeto detalhado da despesa",
-      (e.objeto?.trim().length ?? 0) >= OBJETO_MINIMO,
-      `Descreva o objeto com pelo menos ${OBJETO_MINIMO} caracteres`,
+      "Objeto detalhado e ação orçamentária",
+      (e.objeto?.trim().length ?? 0) >= OBJETO_MINIMO && preenchido(e.acaoOrcamentaria),
+      (e.objeto?.trim().length ?? 0) < OBJETO_MINIMO
+        ? `Descreva o objeto com pelo menos ${OBJETO_MINIMO} caracteres`
+        : "Informe a ação/projeto/atividade do orçamento",
     ),
     item("IV", "Valor", (e.valor ?? 0) > 0, "Informe um valor maior que zero"),
     item("V", "Órgão executor", preenchido(e.orgaoExecutor)),
     item("VI", "Localidade beneficiada", preenchido(e.localidade)),
-    item("VII", "Cronograma de execução", preenchido(e.cronograma)),
-    item("VIII", "Instrumentos vinculados", preenchido(e.instrumentos), "Convênio, termo de fomento ou similar"),
+    item("VII", "Cronograma de execução", preenchido(e.cronograma) || datasPrevistas, "Informe as etapas ou as datas de início e término"),
+    item(
+      "VIII",
+      "Instrumentos vinculados e processo administrativo",
+      preenchido(e.instrumentos) && preenchido(e.processoAdministrativo),
+      preenchido(e.instrumentos) ? "Informe o número do processo administrativo" : "Convênio, termo de fomento ou similar",
+    ),
     item("IX", "Plano de trabalho", preenchido(e.planoTrabalhoUrl)),
     relatorio,
     item(
       "XI",
-      "Recebedor e CNPJ",
-      preenchido(e.beneficiarioNome) && cnpjOk,
-      preenchido(e.beneficiarioCnpj) && !cnpjOk ? "CNPJ inválido" : "Informe o recebedor e o CNPJ",
+      "Recebedor, CNPJ e natureza jurídica",
+      preenchido(e.beneficiarioNome) && cnpjOk && preenchido(e.naturezaJuridica),
+      preenchido(e.beneficiarioCnpj) && !cnpjOk
+        ? "CNPJ inválido"
+        : !preenchido(e.beneficiarioNome) || !cnpjOk
+          ? "Informe o recebedor e o CNPJ"
+          : "Informe a natureza jurídica do recebedor",
     ),
-    item("XII", "Data do recurso", !!e.dataRecurso),
-    item("XIII", "Gestor responsável", preenchido(e.gestorResponsavel)),
-    item("XIV", "Grupo de natureza da despesa (GND)", preenchido(e.gnd)),
-    item("XV", "Banco", preenchido(e.banco)),
-    item("XVI", "Agência e conta específica", preenchido(e.agencia) && preenchido(e.conta)),
+    item(
+      "XII",
+      "Município recebedor e CNPJ",
+      preenchido(e.municipioRecebedor) && cnpjMunicipioOk,
+      preenchido(e.municipioRecebedorCnpj) && !cnpjMunicipioOk ? "CNPJ inválido" : "Informe o Município e o CNPJ (ou cadastre o CNPJ da Prefeitura na Base da Câmara)",
+    ),
+    item("XIII", "Data de disponibilização do recurso", !!e.dataRecurso),
+    item("XIV", "Gestor responsável", preenchido(e.gestorResponsavel)),
+    item("XV", "Grupo de natureza da despesa (GND)", preenchido(e.gnd)),
+    item("XVI", "Banco, agência e conta específica", preenchido(e.banco) && preenchido(e.agencia) && preenchido(e.conta)),
     sus,
   ];
 }

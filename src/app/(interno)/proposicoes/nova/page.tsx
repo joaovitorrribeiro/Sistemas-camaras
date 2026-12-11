@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
-import { gerenciaTudo, podeCriarProposicao } from "@/lib/permissoes";
+import { gerenciaProposicoes, podeCriarProposicao } from "@/lib/permissoes";
 import { TIPOS_PROPOSICAO, valorDoTipo } from "@/lib/rotulos";
 import { criarProposicao } from "../acoes";
 
@@ -10,7 +10,7 @@ export default async function NovaProposicao() {
   const sessao = await exigirSessao();
   if (!podeCriarProposicao(sessao)) redirect("/proposicoes");
   const vereadores = await prisma.vereador.findMany({
-    where: { camaraId: sessao.camaraId, ativo: true, ...(gerenciaTudo(sessao) ? {} : { id: sessao.vereadorId ?? "-" }) },
+    where: { camaraId: sessao.camaraId, ativo: true, ...(gerenciaProposicoes(sessao) ? {} : { id: sessao.vereadorId ?? "-" }) },
     orderBy: { nome: "asc" },
   });
   // Tipos criados pela própria Câmara em "Base da Câmara > Modelos de documento"

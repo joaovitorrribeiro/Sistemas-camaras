@@ -60,3 +60,56 @@ export function resumirTransparencia(emendas: EmendaPublica[]): ResumoTransparen
     porRegiao: agrupar(emendas, (e) => e.regiao?.trim() || "Não informada"),
   };
 }
+
+// ----- Painel público no padrão do PNTP 2026 -----
+
+/**
+ * Exercícios listados no painel: os que têm emendas e, com a série histórica ligada, sempre o ano atual
+ * e os `anosHistorico` anteriores (PNTP: 3 anos), para que um ano sem emendas mostre a declaração.
+ */
+export function exerciciosDoPainel(comEmendas: number[], anoAtual: number, anosHistorico: number): number[] {
+  const anos = new Set(comEmendas);
+  if (anosHistorico > 0) for (let a = anoAtual - anosHistorico; a <= anoAtual; a++) anos.add(a);
+  return [...anos].sort((a, b) => b - a);
+}
+
+/** Exercício aberto por padrão: o pedido (se listado), senão o mais recente com emendas, senão o mais recente. */
+export function exercicioEscolhido(pedido: string | undefined, listados: number[], comEmendas: number[]): number | undefined {
+  const n = Number(pedido);
+  if (pedido && listados.includes(n)) return n;
+  return comEmendas.length ? Math.max(...comEmendas) : listados[0];
+}
+
+export interface FiltrosPainel {
+  autor?: string; // id do vereador
+  tipo?: string;
+  objeto?: string;
+}
+
+/** Lê os filtros da URL (só valores de texto, aparados). */
+export function lerFiltros(sp: Record<string, string | string[] | undefined>): FiltrosPainel {
+  const t = (k: string) => {
+    const v = sp[k];
+    return typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : undefined;
+  };
+  return { autor: t("autor"), tipo: t("tipo"), objeto: t("objeto") };
+}
+
+/** Query string dos filtros, para os links de download e de detalhe. */
+export function queryDosFiltros(exercicio: number | undefined, f: FiltrosPainel): string {
+  const p = new URLSearchParams();
+  if (exercicio) p.set("exercicio", String(exercicio));
+  if (f.autor) p.set("autor", f.autor);
+  if (f.tipo) p.set("tipo", f.tipo);
+  if (f.objeto) p.set("objeto", f.objeto);
+  return p.toString();
+}
+
+/** Declarações explícitas de "não houve" (PNTP 17.2 e 17.3). */
+export function declaracaoSemEmendas(camara: string, exercicio: number) {
+  return `A ${camara} declara que não houve emendas parlamentares impositivas aprovadas para o exercício de ${exercicio}.`;
+}
+
+export function declaracaoSemExecucao(camara: string, exercicio: number) {
+  return `A ${camara} declara que, no exercício de ${exercicio}, não houve execução orçamentária e financeira de emendas parlamentares (nenhum valor empenhado até a última atualização).`;
+}

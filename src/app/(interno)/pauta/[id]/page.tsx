@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigirSessao } from "@/lib/sessao";
-import { podeMontarPauta } from "@/lib/permissoes";
+import { podeMontarPauta, podeVerPauta, veTodasProposicoes } from "@/lib/permissoes";
 import { SITUACOES_PROPOSICAO, identificacaoProposicao } from "@/lib/rotulos";
 import { RESULTADOS_PAUTA } from "@/lib/pauta-ciclo";
 import { SeloSituacao, COR_SITUACAO_PROPOSICAO } from "@/components/SeloSituacao";
@@ -10,7 +10,9 @@ import { desfazerPauta, salvarTextoPauta } from "../acoes";
 
 export default async function PautaGuardada({ params }: PageProps<"/pauta/[id]">) {
   const sessao = await exigirSessao();
-  if (!podeMontarPauta(sessao)) redirect("/proposicoes");
+  if (!podeVerPauta(sessao)) redirect("/proposicoes");
+  const montar = podeMontarPauta(sessao);
+  const veTodas = veTodasProposicoes(sessao);
   const { id } = await params;
   const pauta = await prisma.pauta.findFirst({
     where: { id, camaraId: sessao.camaraId },
@@ -54,7 +56,11 @@ export default async function PautaGuardada({ params }: PageProps<"/pauta/[id]">
               <tr key={i.id} className="border-b border-slate-100 last:border-0">
                 <td className="px-4 py-3 text-slate-500">{i.ordem}</td>
                 <td className="px-4 py-3">
-                  <Link href={`/proposicoes/${i.proposicaoId}`} className="font-medium text-marca hover:underline">{identificacaoProposicao(i.proposicao)}</Link>
+                  {veTodas || i.proposicao.autorId === sessao.vereadorId ? (
+                    <Link href={`/proposicoes/${i.proposicaoId}`} className="font-medium text-marca hover:underline">{identificacaoProposicao(i.proposicao)}</Link>
+                  ) : (
+                    <span className="font-medium">{identificacaoProposicao(i.proposicao)}</span>
+                  )}
                   <span className="block text-xs text-slate-500">{i.proposicao.autor.nome} · {i.proposicao.ementa}</span>
                 </td>
                 <td className="px-4 py-3">{i.resultado ? RESULTADOS_PAUTA[i.resultado] : <span className="text-slate-500">—</span>}</td>
@@ -65,6 +71,14 @@ export default async function PautaGuardada({ params }: PageProps<"/pauta/[id]">
         </table>
       </div>
 
+      {!montar && (
+        <div className="cartao">
+          <h2 className="mb-2 font-semibold">Texto da pauta</h2>
+          <pre className="whitespace-pre-wrap font-serif text-sm">{pauta.texto}</pre>
+        </div>
+      )}
+
+      {montar && (
       <form action={salvarTextoPauta.bind(null, pauta.id)} className="cartao space-y-3">
         <div>
           <label className="rotulo" htmlFor="sessao">Sessão</label>
@@ -76,8 +90,9 @@ export default async function PautaGuardada({ params }: PageProps<"/pauta/[id]">
         </div>
         <button className="botao-secundario">Salvar pauta</button>
       </form>
+      )}
 
-      {semResultado && (
+      {montar && semResultado && (
         <form action={desfazerPauta.bind(null, pauta.id)}>
           <button className="text-sm text-red-700 hover:underline">Desfazer esta pauta (as proposições voltam para a fila)</button>
         </form>
