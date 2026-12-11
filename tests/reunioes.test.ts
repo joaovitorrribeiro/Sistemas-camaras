@@ -127,3 +127,17 @@ describe("Reuniões: permissões", () => {
     expect(podeVerReunioes({ perfil: "VEREADOR", vereadorId: "v1" })).toBe(false);
   });
 });
+
+describe("Reuniões: ata de demonstração com pauta", () => {
+  it("vota as proposições da pauta e o ciclo reconhece os resultados", async () => {
+    const { sugerirResultado } = await import("@/lib/pauta-ciclo");
+    const pauta = [
+      { identificacao: "Indicação nº 3/2026", ementa: "Iluminação" },
+      { identificacao: "Projeto de Lei nº 4/2026", ementa: "Feira" },
+      { identificacao: "Requerimento nº 5/2026", ementa: "Ofício" },
+    ];
+    const a = ataDemonstracao({ camara: { nome: "Câmara", municipio: "X" }, titulo: "R", data: new Date(), vereadores: VEREADORES, pauta });
+    expect(a.ata).toContain("Projeto de Lei nº 4/2026");
+    expect(pauta.map((p) => sugerirResultado(p.identificacao, a).resultado)).toEqual(["APROVADA", "REJEITADA", "ADIADA"]);
+  });
+});

@@ -102,6 +102,8 @@ export const SITUACOES_PROPOSICAO = {
   RASCUNHO: "Rascunho",
   PROTOCOLADA: "Protocolada",
   EM_PAUTA: "Em pauta",
+  APROVADA: "Aprovada",
+  REJEITADA: "Rejeitada",
   ARQUIVADA: "Arquivada",
 } as const;
 export type SituacaoProposicaoChave = keyof typeof SITUACOES_PROPOSICAO;

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { confirmarPauta, gerarPauta } from "@/app/(interno)/pauta/acoes";
 import { SeloAssinado } from "./SeloAssinado";
@@ -13,7 +15,10 @@ export function MontadorPauta({ proposicoes }: { proposicoes: Item[] }) {
   const [observacoes, setObservacoes] = useState("");
   const [resultado, setResultado] = useState<{ ok: boolean; texto?: string; erro?: string } | null>(null);
   const [pendente, iniciar] = useTransition();
-  const [confirmada, setConfirmada] = useState(false);
+  const [confirmada, setConfirmada] = useState<string | null>(null);
+  const [textoPauta, setTextoPauta] = useState("");
+  const [erroConfirmar, setErroConfirmar] = useState<string | null>(null);
+  const router = useRouter();
 
   const alternar = (id: string) =>
     setSelecionadas((s) => {
@@ -25,14 +30,19 @@ export function MontadorPauta({ proposicoes }: { proposicoes: Item[] }) {
 
   const gerar = () =>
     iniciar(async () => {
-      setConfirmada(false);
-      setResultado(await gerarPauta({ ids: [...selecionadas], sessao, data, observacoes }));
+      setConfirmada(null);
+      setErroConfirmar(null);
+      const r = await gerarPauta({ ids: [...selecionadas], sessao, data, observacoes });
+      setResultado(r);
+      if (r.ok && r.texto) setTextoPauta(r.texto);
     });
 
   const confirmar = () =>
     iniciar(async () => {
-      await confirmarPauta([...selecionadas]);
-      setConfirmada(true);
+      const r = await confirmarPauta({ ids: [...selecionadas], sessao, data, texto: textoPauta });
+      if (!r.ok) return setErroConfirmar(r.erro);
+      setConfirmada(r.id);
+      router.refresh();
     });
 
   return (
@@ -80,13 +90,19 @@ export function MontadorPauta({ proposicoes }: { proposicoes: Item[] }) {
         {resultado && !resultado.ok && <p className="text-sm text-red-700">{resultado.erro}</p>}
         {resultado?.ok && (
           <>
-            <textarea defaultValue={resultado.texto} rows={22} className="campo font-serif" />
-            <div className="flex items-center gap-3">
-              <button type="button" onClick={confirmar} disabled={pendente || confirmada} className="botao-secundario">
-                Marcar proposições como &quot;em pauta&quot;
+            <textarea value={textoPauta} onChange={(e) => setTextoPauta(e.target.value)} rows={22} className="campo font-serif" />
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" onClick={confirmar} disabled={pendente || !!confirmada} className="botao-secundario">
+                Guardar pauta e marcar proposições &quot;em pauta&quot;
               </button>
-              {confirmada && <span className="text-sm text-emerald-700">Feito.</span>}
+              {confirmada && (
+                <span className="text-sm text-emerald-700">
+                  Pauta guardada. <Link href={`/pauta/${confirmada}`} className="underline">Abrir</Link>
+                </span>
+              )}
+              {erroConfirmar && <span className="text-sm text-red-700">{erroConfirmar}</span>}
             </div>
+            <p className="text-xs text-slate-500">Depois da reunião, ligue esta pauta à reunião em Reuniões e atas: a secretaria confere o resultado de cada proposição pelas votações da ata.</p>
           </>
         )}
       </div>

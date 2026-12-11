@@ -17,6 +17,7 @@ import {
   type Pendencia,
   type TipoReuniaoChave,
 } from "@/lib/reunioes/comum";
+import { RESULTADOS_PAUTA, situacaoDepois, type ResultadoPautaChave } from "@/lib/pauta-ciclo";
 import { buscarTranscricaoMeet, configMeet, configRobo, consultarRobo, enviarRobo, nomesDosVereadores, registrarUsoServico } from "@/lib/reunioes/servicos";
 
 async function exigirGestor() {
@@ -57,7 +58,8 @@ export async function gerarAtaDaReuniao(id: string): Promise<Resultado> {
 
 export async function salvarAta(id: string, form: FormData) {
   const sessao = await exigirGestor();
-  await daCamara(id, sessao.camaraId);
+  const r = await daCamara(id, sessao.camaraId);
+  if (r.situacao === "ATA_FINALIZADA") return; // ata finalizada não se edita
   const ata = String(form.get("ata") ?? "");
   const pautaProxima = String(form.get("pautaProxima") ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
   await prisma.reuniao.update({ where: { id }, data: { ata, pautaProxima } });
@@ -201,4 +203,76 @@ export async function verificarRobo(id: string): Promise<Resultado> {
   await prisma.reuniao.update({ where: { id }, data: { transcricao: segmentosTexto, duracaoSegundos: duracao, situacao: "TRANSCRITA", erro: null } });
   revalidatePath(`/reunioes/${id}`);
   return { ok: true };
+}
+
+// ----- Ata finalizada -----
+
+/** A secretaria aprova a ata: ela fica travada (sem editar, transcrever ou gerar de novo). */
+export async function finalizarAta(id: string) {
+  const sessao = await exigirGestor();
+  const r = await daCamara(id, sessao.camaraId);
+  if (r.situacao !== "ATA_GERADA" || !r.ata?.trim()) return;
+  await prisma.reuniao.update({ where: { id }, data: { situacao: "ATA_FINALIZADA", ataFinalizadaEm: new Date(), ataFinalizadaPor: sessao.nome } });
+  revalidatePath(`/reunioes/${id}`);
+  revalidatePath("/reunioes");
+}
+
+/** Só o administrador reabre uma ata finalizada (para corrigir um erro). */
+export async function reabrirAta(id: string) {
+  const sessao = await exigirGestor();
+  if (sessao.perfil !== "ADMIN") throw new Error("Só o administrador reabre uma ata finalizada.");
+  const r = await daCamara(id, sessao.camaraId);
+  if (r.situacao !== "ATA_FINALIZADA") return;
+  await prisma.reuniao.update({ where: { id }, data: { situacao: "ATA_GERADA", ataFinalizadaEm: null, ataFinalizadaPor: null } });
+  revalidatePath(`/reunioes/${id}`);
+  revalidatePath("/reunioes");
+}
+
+// ----- Ciclo da pauta -----
+
+export async function vincularPauta(reuniaoId: string, form: FormData) {
+  const sessao = await exigirGestor();
+  await daCamara(reuniaoId, sessao.camaraId);
+  const pautaId = String(form.get("pautaId") ?? "");
+  const pauta = await prisma.pauta.findFirst({ where: { id: pautaId, camaraId: sessao.camaraId } });
+  if (!pauta) return;
+  await prisma.pauta.update({ where: { id: pauta.id }, data: { reuniaoId } });
+  revalidatePath(`/reunioes/${reuniaoId}`);
+  revalidatePath("/pauta");
+}
+
+export async function desvincularPauta(reuniaoId: string, pautaId: string) {
+  const sessao = await exigirGestor();
+  await daCamara(reuniaoId, sessao.camaraId);
+  await prisma.pauta.updateMany({ where: { id: pautaId, camaraId: sessao.camaraId, reuniaoId, conferidaEm: null }, data: { reuniaoId: null } });
+  revalidatePath(`/reunioes/${reuniaoId}`);
+  revalidatePath("/pauta");
+}
+
+/**
+ * A secretaria confere o resultado de cada proposição da pauta (sugerido pela ata ou escolhido à mão)
+ * e só então ele vale: aprovada e rejeitada mudam a situação; adiada volta para a fila (protocolada).
+ * Item deixado em branco continua "em pauta".
+ */
+export async function conferirResultados(reuniaoId: string, pautaId: string, form: FormData) {
+  const sessao = await exigirGestor();
+  await daCamara(reuniaoId, sessao.camaraId);
+  const pauta = await prisma.pauta.findFirst({ where: { id: pautaId, camaraId: sessao.camaraId, reuniaoId }, include: { itens: { include: { proposicao: true } } } });
+  if (!pauta) return;
+  await prisma.$transaction(async (tx) => {
+    for (const item of pauta.itens) {
+      const bruto = String(form.get(`resultado_${item.id}`) ?? "");
+      const resultado = bruto in RESULTADOS_PAUTA ? (bruto as ResultadoPautaChave) : null;
+      if (resultado === item.resultado) continue;
+      // Só mexe na proposição se ela ainda está nesta pauta (em pauta) ou se o resultado anterior veio desta pauta
+      const podeMudar = item.proposicao.situacao === "EM_PAUTA" || item.resultado !== null;
+      if (!podeMudar) continue;
+      await tx.itemPauta.update({ where: { id: item.id }, data: { resultado } });
+      await tx.proposicao.update({ where: { id: item.proposicaoId }, data: { situacao: resultado ? situacaoDepois(resultado) : "EM_PAUTA" } });
+    }
+    await tx.pauta.update({ where: { id: pauta.id }, data: { conferidaEm: new Date(), conferidaPor: sessao.nome } });
+  });
+  revalidatePath(`/reunioes/${reuniaoId}`);
+  revalidatePath("/pauta");
+  revalidatePath("/proposicoes");
 }
